@@ -58,7 +58,7 @@ test('rows sort mods the order does not name after it, by title, case-insensitiv
 
 test('fullOrder is the default until one is stored, and appends the default names a stored one lacks', () => {
   expect(fullOrder([])).toEqual([...DEFAULT_ORDER])
-  expect(DEFAULT_ORDER).toEqual(['ak-usage', 'ak-keepwarm', 'ak-pause', 'ak-ci', 'ak-todo', 'ak-session-id', 'ak-showcase'])
+  expect(DEFAULT_ORDER).toEqual(['ak-usage', 'ak-keepwarm', 'ak-pause', 'ak-ci', 'ak-todo', 'ak-skills', 'ak-session-id', 'ak-showcase'])
   expect(fullOrder(['ak-session-id', 'ak-x', 'ak-usage', 'ak-x'])).toEqual([
     'ak-session-id',
     'ak-x',
@@ -67,6 +67,7 @@ test('fullOrder is the default until one is stored, and appends the default name
     'ak-pause',
     'ak-ci',
     'ak-todo',
+    'ak-skills',
     'ak-showcase',
   ])
 })

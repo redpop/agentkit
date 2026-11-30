@@ -34,7 +34,7 @@ const partsOf = (parts: unknown, text: string): ModsPart[] | undefined => {
 }
 
 // The line icons, on a 24-unit grid in one stroke: drawn, not glyphs, so they look alike everywhere.
-// Lucide's `hash`, `copy`, `check`, `clock`, `flame`, `snowflake`, `list-todo` and `notepad-text`
+// Lucide's `hash`, `copy`, `check`, `clock`, `flame`, `snowflake`, `list-todo`, `notepad-text` and `zap`
 // (ISC, see LICENSE-lucide), drawn thinner.
 const ICONS: Record<ModsIcon, string> = {
   id: '<line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/>',
@@ -45,6 +45,7 @@ const ICONS: Record<ModsIcon, string> = {
   snowflake: '<path d="M2 12h20"/><path d="M12 2v20"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>',
   tasks: '<rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/>',
   note: '<path d="M8 2v4"/><path d="M12 2v4"/><path d="M16 2v4"/><rect width="16" height="18" x="4" y="4" rx="2"/><path d="M8 10h6"/><path d="M8 14h8"/><path d="M8 18h5"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
 }
 
 const iconOf = (icon: unknown): ModsIcon | undefined =>

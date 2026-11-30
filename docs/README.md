@@ -4,7 +4,7 @@ Reference documentation for all AgentKit components — skills, agents, hooks, a
 
 ## Overview
 
-AgentKit provides 19 plugins with specialized skills, agents, hooks, and mods for Claude Code.
+AgentKit provides 20 plugins with specialized skills, agents, hooks, and mods for Claude Code.
 
 | Category | Count | Description |
 |----------|-------|-------------|
@@ -33,6 +33,7 @@ AgentKit provides 19 plugins with specialized skills, agents, hooks, and mods fo
 | ak-security | Security guidelines | 3 | — | — |
 | ak-session-id | Session-id mod (copy the id) | — | — | hooks module |
 | ak-showcase | Showcase mod (style guide pane) | — | — | hooks module |
+| ak-skills | Skills mod (skills used in the session) | — | — | hooks module |
 | ak-todo | Todo mod (session tasks and notes) | — | — | hooks module |
 | ak-usage | Usage mod (context and 5-hour limit) | — | — | hooks module |
 | ak-writing | Prose quality, AI-slop removal, clear German technical docs | 2 | — | — |

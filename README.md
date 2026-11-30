@@ -1,6 +1,6 @@
 # AgentKit
 
-Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — 19 plugins with 28 skills, 8 agents, a mod switcher with keep-warm, session-id, usage, CI, break, showcase and todo mods, and domain knowledge bases for Git workflows, security, React, and more.
+Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — 20 plugins with 28 skills, 8 agents, a mod switcher with keep-warm, session-id, usage, CI, break, showcase, todo and skills mods, and domain knowledge bases for Git workflows, security, React, and more.
 
 ## Plugins
 
@@ -22,6 +22,7 @@ Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/
 | [**ak-security**](#ak-security--security-guidelines) | 3 | — | OWASP security guidelines, LLM security, Semgrep static analysis |
 | [**ak-session-id**](#ak-session-id--copy-the-session-id) | — | — | Mod: `/session-id` copies this session's id for another session's agent; its band segment shows the id's end with a copy button |
 | [**ak-showcase**](#ak-showcase--style-guide-for-mods) | — | — | Mod: a style guide pane with every element, prop and variant a mod can draw, the code under each sample, dummy controls that trigger nothing |
+| [**ak-skills**](#ak-skills--skills-used-in-the-session) | — | — | Mod: which skills this session used and how often, live in a pane (`/skill-log`); a band segment only when you turn it on |
 | [**ak-todo**](#ak-todo--tasks-and-notes-for-the-session) | — | — | Mod: tasks and notes for one session that you and Claude both keep, in a pane and one band segment (`5 open · 4 notes`); add with `/todo`, `/note` or from selected chat text without interrupting Claude, and the list comes back when you reopen the session |
 | [**ak-usage**](#ak-usage--context-and-rate-limit-at-a-glance) | — | — | Mod: one compact band segment with the context fill and the 5-hour limit as bars (`ctx ▬▬▬▬▬  5h ▬▬▬▬▬`, the empty cells dim) |
 | [**ak-writing**](#ak-writing--prose-quality) | 2 | — | Remove AI-slop patterns from German and English prose: docs, commits, emails, blog posts, slides; clear German technical docs loosely based on ASD-STE100 |
@@ -60,6 +61,7 @@ Install all plugins:
 /plugin install ak-security@ak-marketplace
 /plugin install ak-session-id@ak-marketplace
 /plugin install ak-showcase@ak-marketplace
+/plugin install ak-skills@ak-marketplace
 /plugin install ak-todo@ak-marketplace
 /plugin install ak-usage@ak-marketplace
 /plugin install ak-writing@ak-marketplace
@@ -287,6 +289,18 @@ with a button to clear it; from 22:00 a dim `Feierabend?`. Once a block it nudge
 moment: a toast after a turn from 60 minutes, or a notification while Claude has been working for
 3 minutes from 50. Nothing of it reaches Claude's context. See
 [Break](docs/mods/ak-pause/pause.md).
+
+### ak-skills — Skills Used in the Session
+
+A mod (needs `ak-mods`, installed with it) that counts every skill typed as `/name` or run by
+Claude through the Skill tool, and shows them live in a pane: how often each was used, when last,
+and which ones the current prompt used. Skills a hook injects on its own and subagent preloads are
+not seen. The band shows the mod only when you turn that on, in the pane or
+the Mods pane. See [Skills](docs/mods/ak-skills/skills.md).
+
+| Command | What it does | Example |
+| --------- | --------- | --------- |
+| [`/skill-log`](docs/mods/ak-skills/skills.md#commands) | Open or close the pane; put the mod in the band or take it out | `/skill-log`, `/skill-log band on` |
 
 ### ak-todo — Tasks and Notes for the Session
 

@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.0] - 2026-11-30
+
+### ✨ Added
+
+- `ak-skills` — **a new mod that counts the skills a session uses.** A pane (`/skill-log`) lists
+  each skill typed as `/name` or run by Claude through the Skill tool, with its plugin, how often
+  and when it was last used, and marks those of the current prompt. The band shows it only when you
+  turn that on (`↯ 7 uses · demo`); the Mods pane card adds the number of skills and the last time.
+- `ak-mods` — **a `zap` line icon** in its own set, so a mod can draw a lightning mark like the
+  other mods' icons instead of the colour emoji. `ak-skills` takes its default place before
+  `ak-session-id`.
+
+### 📝 Documentation
+
+- `writing-a-mod.md` — where Claude Code's built-in guard loads, a user-installed mod's
+  `skill.prompt` and `prompt.attachment` hooks are passed by, as its `classic.*` and
+  `prompt.compose` hooks are.
+
 ## [1.72.1] - 2026-11-27
 
 ### 🐛 Fixed
