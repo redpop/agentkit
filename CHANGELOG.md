@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.1] - 2026-11-30
+
+### 🐛 Fixed
+
+- `ak-skills` — every use stays counted: a session with more than 200 distinct skills no longer
+  drops the oldest rows, which lowered the total and restarted a returning skill at one.
+- `ak-skills` — a turn that ends while the mod is switched off no longer stays running, which
+  marked the next Skill call after a switch-on as the current prompt's.
+
 ## [1.73.0] - 2026-11-30
 
 ### ✨ Added

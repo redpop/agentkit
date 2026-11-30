@@ -201,7 +201,8 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
-    if (e.agentId === undefined && !(await isOff(() => $.mods.isOn({ name: NAME })))) await changeLog($, endTurn)
+    // Also while off: a turn the mod saw start must not stay running once it is switched on again.
+    if (e.agentId === undefined) await changeLog($, endTurn)
 
     return done
   }).catch(($, e, next) => next(e))
