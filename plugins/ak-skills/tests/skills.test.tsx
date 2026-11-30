@@ -225,7 +225,7 @@ test('the segment stays in the Mods pane until the band is turned on', OWNED, as
   const { clock, toasts, stored } = engine(on)
   await start($)
   await clock.settle()
-  expect(lastSegment(toasts)).toMatchObject({ text: 'no skills yet', isPaneOnly: true })
+  expect(lastSegment(toasts)).toMatchObject({ text: 'No skills yet', isPaneOnly: true })
   await skill($, 'alpha')
   await clock.settle()
   expect(lastSegment(toasts)).toMatchObject({ text: '1 skill · 1 use', isPaneOnly: true })
