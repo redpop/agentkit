@@ -2,9 +2,6 @@ import type { Pending, SkillLog, SkillRow } from '../types'
 
 export type { Pending, SkillLog, SkillRow }
 
-// Rows kept, so a long session cannot grow the state without bound.
-const MAX_ROWS = 200
-
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** An empty log for one conversation. */
@@ -47,7 +44,9 @@ export const recordSkill = (log: SkillLog, name: string, now: number, origin?: s
     ...(origin !== undefined ? { origin } : found?.origin !== undefined ? { origin: found.origin } : {}),
   }
 
-  return { ...log, skills: [row, ...log.skills.filter(other => other.name !== name)].slice(0, MAX_ROWS) }
+  // No cap: one row per distinct skill, so the installed skills bound the list, and every use stays
+  // counted.
+  return { ...log, skills: [row, ...log.skills.filter(other => other.name !== name)] }
 }
 
 /**

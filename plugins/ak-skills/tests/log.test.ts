@@ -67,3 +67,13 @@ test('the band names a skill without its plugin', () => {
   expect(shortName('alpha')).toBe('alpha')
   expect(shortName('demo:')).toBe('demo:')
 })
+
+test('every use stays counted, however many skills the session uses', () => {
+  let log = startTurn(emptyLog('c1'), T)
+  log = recordSkill(log, 'alpha', T)
+  for (let i = 0; i < 250; i++) log = recordSkill(log, `skill-${i}`, T)
+  log = recordSkill(log, 'alpha', T)
+  expect(log.skills).toHaveLength(251)
+  expect(log.skills[0]).toMatchObject({ name: 'alpha', count: 2 })
+  expect(total(log)).toBe(252)
+})

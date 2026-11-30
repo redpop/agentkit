@@ -306,6 +306,21 @@ test('a narrow pane keeps the plugin, on a line under the name', OWNED, async ($
   await narrow.unmount()
 })
 
+test('a turn that ends while the mod is off does not stay running', OWNED, async ($, on) => {
+  const { clock } = engine(on)
+  await start($)
+  await turnStart($)
+  await run($, 'stand-in', 'off')
+  await turnEnd($)
+  await run($, 'stand-in', 'on')
+  // Between turns a skill counts for the next one, so it is not marked yet.
+  await skill($, 'alpha')
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  expect(await texts(ui)).not.toContain('● this prompt')
+  await ui.unmount()
+})
+
 test('the texts come in German', OWNED, async ($, on) => {
   const { clock } = engine(on, {}, 'de_DE.UTF-8')
   await start($)
