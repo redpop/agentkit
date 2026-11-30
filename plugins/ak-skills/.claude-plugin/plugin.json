@@ -1,0 +1,13 @@
+{
+  "name": "ak-skills",
+  "description": "Mod: which skills this session used and how often, live in a pane, typed as /name or run through the Skill tool, with an optional segment in the shared band",
+  "version": "1.70.1",
+  "author": {
+    "name": "redpop",
+    "url": "https://github.com/redpop"
+  },
+  "license": "MIT",
+  "keywords": ["mods", "skills", "usage", "pane"],
+  "types": "./types/index.d.ts",
+  "dependencies": ["ak-mods"]
+}

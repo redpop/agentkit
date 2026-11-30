@@ -143,6 +143,15 @@
       "license": "MIT"
     },
     {
+      "name": "ak-skills",
+      "source": "./plugins/ak-skills",
+      "description": "Mod: which skills this session used and how often, live in a pane, typed as /name or run through the Skill tool, with an optional segment in the shared band",
+      "version": "1.70.1",
+      "category": "productivity",
+      "keywords": ["mods", "skills", "usage", "pane"],
+      "license": "MIT"
+    },
+    {
       "name": "ak-todo",
       "source": "./plugins/ak-todo",
       "description": "Mod: tasks and notes for one session that you and Claude both keep, in a pane and one segment in the shared band, without interrupting Claude's turn",

@@ -206,8 +206,8 @@ export const register: Register = on => {
   `text`, else `text` draws in one run), optional `rich` (the segment as the desktop app draws it,
   in place of `text` and `parts`: runs as in `parts`, and a run with a `ring` from 0 to 100 draws as
   a ring filled that far, one with an `icon` (`id`, `copy`, `check`, `clock`, `flame`, `snowflake`,
-  `tasks` or `note`) as that line icon from ak-mods' own set, its `text` what a reader that cannot
-  see the picture gets; the terminal draws `text`, and the band counts its room by what each draws,
+  `tasks`, `note` or `zap`) as that line icon from ak-mods' own set, its `text` what a reader that
+  cannot see the picture gets; the terminal draws `text`, and the band counts its room by what each draws,
   a ring or an icon as three cells, a character there as 0.95 of a cell), optional `card` rows `{ label,
   value }` (the card the Mods pane shows on the desktop app, where a press on the segment's text
   opens its row, its plain runs: a run in a colour stays text so it keeps it, a dim run too unless
@@ -257,6 +257,10 @@ export const register: Register = on => {
   skipped. "cc-plugin-sec-default" runs first and sent the event on past it.` A rule Claude has to
   follow rides in the `prompt.submit` context instead; `ak-todo` heads its list with its rules and
   adds no system-prompt section at all.
+- **No `skill.prompt` or `prompt.attachment` hooks either.** The same guard passes a user-installed
+  mod's hooks on both by, with the same skipped line. What a mod needs from them comes from events
+  that reach it: `ak-skills` counts skills from `tool.call` on `Skill` and from `prompt.submit`'s
+  `command`, and does without subagent preloads and hook-injected context.
 - **A publish from inside a call `ak-mods` made does not reach `ak-mods`; schedule it off the hook
   with `$.clock.after(0, ...)`.** A `state.set` hook on the switches runs inside `ak-mods`'s own
   `set`, and a command that a segment's button or a settings pick runs (in the band or the Mods
