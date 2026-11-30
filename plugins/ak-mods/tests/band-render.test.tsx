@@ -779,15 +779,15 @@ test('on the desktop app an icon run draws as a line icon; an icon ak-mods does 
   await desk.unmount()
 })
 
-test('the tasks and note icons draw as line icons', { plugins: [consumer('ak-a')] }, async ($, on) => {
+test('the tasks, note and zap icons draw as line icons', { plugins: [consumer('ak-a')] }, async ($, on) => {
   engine(on)
   await publish($, 'ak-a', 'A', {
-    text: '2 open · 1 note',
-    rich: [{ text: '✓', icon: 'tasks' }, { text: ' 2' }, { text: '  ' }, { text: '✎', icon: 'note' }, { text: ' 1' }],
+    text: '2 open · 1 note ↯ 3',
+    rich: [{ text: '✓', icon: 'tasks' }, { text: ' 2' }, { text: '  ' }, { text: '✎', icon: 'note' }, { text: ' 1 ' }, { text: '↯', icon: 'zap' }, { text: ' 3' }],
   })
 
   const desk = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  expect((await desk.findAll({ type: 'Svg' })).map(one => one.props.alt)).toEqual(['✓', '✎'])
+  expect((await desk.findAll({ type: 'Svg' })).map(one => one.props.alt)).toEqual(['✓', '✎', '↯'])
   await desk.unmount()
 })
 
