@@ -19,8 +19,8 @@ Requires Claude Code 2.1.309 or later (hooks-module support).
   subagent preloads are not seen.
 - The band shows nothing of the mod until you turn it on: **In the band** at the bottom of the
   pane, the setting in the Mods pane, or `/skill-log band on`. Then it shows the uses in all and the
-  skill used last (`↯ 7 uses · demo`, on the desktop app with a line icon like the other mods').
-  The setting holds for later sessions.
+  skill used last (`↯ 7 uses · demo`, on the desktop app with a line icon like the other mods'),
+  before the first use a dim `↯ 0 uses`. The setting holds for later sessions.
 - The log belongs to the conversation: `/clear` starts an empty one.
 
 See [the mod docs](../../docs/mods/ak-skills/skills.md).
