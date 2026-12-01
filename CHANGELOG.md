@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ak-skills` — in the band, a session without a skill use reads `↯ 0 uses` with the icon and a
   dim label, as the other segments read, instead of the sentence `No skills yet`. The Mods pane
   keeps the sentence under it.
+- `ak-skills` — the Mods pane's summary reads as the other mods' do: `Shows which skills this
+  session uses and how often.` (`Zeigt, welche Skills diese Session nutzt und wie oft.`)
 
 ## [1.73.2] - 2026-11-30
 

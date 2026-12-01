@@ -1,6 +1,6 @@
 # ak-skills
 
-Which skills this session used and how often, live in a pane. A mod: needs `ak-mods`, which
+Shows which skills this session uses and how often, live in a pane. A mod: needs `ak-mods`, which
 installs with it, switches the mod on or off per chat and draws the shared band.
 
 Requires Claude Code 2.1.309 or later (hooks-module support).

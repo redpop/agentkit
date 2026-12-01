@@ -1,6 +1,6 @@
 # Skills (`ak-skills`)
 
-Shows which skills this session used and how often, live in a pane.
+Shows which skills this session uses and how often, live in a pane.
 
 Requires Claude Code 2.1.309 or later (hooks-module support). Switched per chat in the
 [Mods pane](../ak-mods/switcher.md).
