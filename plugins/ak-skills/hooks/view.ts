@@ -17,8 +17,9 @@ const GLYPH = '↯'
  * The mod's part of the shared band. The band shows it only when the person turned that on: then
  * the uses in all, a figure with its dim label as the other mods' segments read, then the skill used
  * last without its plugin (`↯ 7 uses · tdd`, on the desktop app behind ak-mods' line icon `zap`),
- * short of room the icon and the figure. Otherwise the segment is the Mods pane's
- * alone, summing up the log, with the way to the pane and the setting that puts it in the band.
+ * short of room the icon and the figure. Before the first use it reads `↯ 0 uses`, dim, in the
+ * same shape. Otherwise the segment is the Mods pane's alone, summing up the log, with the way to
+ * the pane and the setting that puts it in the band.
  */
 export const segmentOf = (log: SkillLog, lang: Lang, settings: Settings): Segment => {
   const t = texts(lang)
@@ -39,13 +40,15 @@ export const segmentOf = (log: SkillLog, lang: Lang, settings: Settings): Segmen
     ],
   }
   const last = log.skills[0]
-  if (last === undefined) return { text: t.emptySegment, tone: 'dim', isPaneOnly: !settings.isInBand, button, settings: settingRows }
-  const summary = `${log.skills.length} ${t.skillsWord(log.skills.length)} · ${t.uses(uses)}`
-  if (!settings.isInBand) return { text: summary, tone: 'dim', isPaneOnly: true, button, settings: settingRows }
+  if (!settings.isInBand) {
+    const summary = last === undefined ? t.emptySegment : `${log.skills.length} ${t.skillsWord(log.skills.length)} · ${t.uses(uses)}`
+
+    return { text: summary, tone: 'dim', isPaneOnly: true, button, settings: settingRows }
+  }
   // The terminal draws a plain glyph; the desktop app draws ak-mods' line icon in its place, as the
   // other mods' icons, never an emoji. The glyph is what a reader that cannot see the icon gets.
-  const name = shortName(last.name)
-  const tail: Part[] = [{ text: ` ${t.usesWord(uses)}`, tone: 'dim' }, { text: ' · ', tone: 'dim' }, { text: name }]
+  const label: Part = { text: ` ${t.usesWord(uses)}`, tone: 'dim' }
+  const tail: Part[] = last === undefined ? [label] : [label, { text: ' · ', tone: 'dim' }, { text: shortName(last.name) }]
   const parts: Part[] = [{ text: `${GLYPH} ` }, { text: String(uses) }, ...tail]
   const rich: Part[] = [{ text: GLYPH, icon: 'zap' }, { text: ` ${uses}` }, ...tail]
   const short: Part[] = [{ text: GLYPH }, { text: String(uses) }]
@@ -58,8 +61,8 @@ export const segmentOf = (log: SkillLog, lang: Lang, settings: Settings): Segmen
     rich,
     compact: { text: join(short), parts: short, rich: shortRich },
     // The Mods pane shows the detail under the text: what the text does not say yet.
-    detail: `${log.skills.length} ${t.skillsWord(log.skills.length)} · ${t.lastAt(timeOf(last.last))}`,
-    tone: 'ok',
+    detail: last === undefined ? t.emptySegment : `${log.skills.length} ${t.skillsWord(log.skills.length)} · ${t.lastAt(timeOf(last.last))}`,
+    tone: last === undefined ? 'dim' : 'ok',
     priority: 2,
     button,
     settings: settingRows,

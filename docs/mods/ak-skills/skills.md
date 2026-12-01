@@ -1,6 +1,6 @@
 # Skills (`ak-skills`)
 
-Shows which skills this session used and how often, live in a pane.
+Shows which skills this session uses and how often, live in a pane.
 
 Requires Claude Code 2.1.309 or later (hooks-module support). Switched per chat in the
 [Mods pane](../ak-mods/switcher.md).
@@ -41,6 +41,8 @@ on, the band shows the uses in all and then the skill used last, without its plu
 On the desktop app a line icon from ak-mods' set (`zap`) stands for the `↯`, drawn like the other
 mods' icons. Below it the Mods pane shows what the band leaves out: the number of skills
 and the time of the last use (`3 skills · last 15:25`).
+Before the first use the band reads `↯ 0 uses` in the same shape, dim, and the Mods pane
+`No skills yet` below it.
 The setting is kept across sessions.
 
 Without `ak-mods` (or when it refuses the mod, or a publish fails) the mod draws the same text in a

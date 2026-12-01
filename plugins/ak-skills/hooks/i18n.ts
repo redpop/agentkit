@@ -53,7 +53,7 @@ export function languageFor($: EngineInterface): Promise<Lang> {
 
 const EN = {
   title: 'Skills',
-  summary: 'Which skills this session used and how often, live in a pane.',
+  summary: 'Shows which skills this session uses and how often.',
   details:
     'Counts every skill typed as /name and every skill Claude runs through the Skill tool, and marks ' +
     'those of the current prompt. /skill-log opens or closes the pane; the band shows the mod only ' +
@@ -78,7 +78,7 @@ const EN = {
 
 const DE: typeof EN = {
   title: 'Skills',
-  summary: 'Welche Skills diese Session wie oft verwendet hat, live in einem Pane.',
+  summary: 'Zeigt, welche Skills diese Session nutzt und wie oft.',
   details:
     'Zählt jeden als /name eingetippten Skill und jeden, den Claude über das Skill-Tool aufruft, und ' +
     'markiert die des aktuellen Prompts. /skill-log öffnet oder schließt das Pane; im Band erscheint ' +

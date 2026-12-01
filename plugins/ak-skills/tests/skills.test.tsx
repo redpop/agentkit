@@ -239,6 +239,15 @@ test('the segment stays in the Mods pane until the band is turned on', OWNED, as
   expect(lastSegment(toasts)?.isPaneOnly).toBeUndefined()
 })
 
+test('in the band, no use yet reads as a dim zero in the same shape', OWNED, async ($, on) => {
+  const { clock, toasts } = engine(on, { settings: { isInBand: true } })
+  await start($)
+  await clock.settle()
+  expect(lastSegment(toasts)).toMatchObject({ text: '↯ 0 uses', tone: 'dim', detail: 'No skills yet', compact: { text: '↯0' } })
+  expect(lastSegment(toasts)?.rich).toEqual([{ text: '↯', icon: 'zap' }, { text: ' 0' }, { text: ' uses', tone: 'dim' }])
+  expect(lastSegment(toasts)?.isPaneOnly).toBeUndefined()
+})
+
 test('the pane switch puts the mod in the band and takes it out again', OWNED, async ($, on) => {
   const { clock, toasts, stored } = engine(on)
   await start($)
