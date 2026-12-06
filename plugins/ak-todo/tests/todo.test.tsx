@@ -434,8 +434,8 @@ test('the input keeps a text over 500, adds nothing and shows a toast', OWNED, a
   await ui.input({ key: 'new-0', text: 'v'.repeat(520) })
   expect(stored['list:S1']).toBeUndefined()
   expect(toasts).toContain('Too long: 520 characters, at most 500. Nothing saved: shorten it.')
-  // Not emptied: the same field is still there, to shorten the text in.
-  expect(await ui.find({ key: 'new-0' })).toBeDefined()
+  // Not lost: a new field holds the text, to shorten it there.
+  expect((await ui.find({ key: 'new-1' }))?.props.value).toBe('v'.repeat(520))
   await ui.unmount()
 })
 
@@ -448,11 +448,11 @@ test('Edit with a text over 500 keeps the old text and the field open', OWNED, a
   await ui.input({ key: 'text-1', text: 'u'.repeat(700) })
   expect((stored['list:S1'] as TodoList).entries[0]?.text).toBe('old')
   expect(toasts).toContain('Too long: 700 characters, at most 500. Nothing saved: shorten it.')
-  expect(await ui.find({ key: 'text-1' })).toBeDefined()
+  expect((await ui.find({ key: 'text-1' }))?.props.value).toBe('u'.repeat(700))
   await ui.unmount()
 })
 
-test('taking a selection over 500 in the pane adds nothing and shows a toast', OWNED, async ($, on) => {
+test('taking a selection over 500 in the pane adds nothing and puts it in the field', OWNED, async ($, on) => {
   const { selection, stored, toasts } = engine(on)
   await start($)
   selection.text = 's'.repeat(800)
@@ -460,6 +460,11 @@ test('taking a selection over 500 in the pane adds nothing and shows a toast', O
   await ui.press({ key: 'take-sel' })
   expect(stored['list:S1']).toBeUndefined()
   expect(toasts).toContain('Too long: 800 characters, at most 500. Nothing saved: shorten it.')
+  expect((await ui.find({ key: 'new-1' }))?.props.value).toBe('s'.repeat(800))
+  // Shortened there, it is added and the field after it is empty.
+  await ui.input({ key: 'new-1', text: 's'.repeat(400) })
+  expect((stored['list:S1'] as TodoList).entries[0]?.text).toBe('s'.repeat(400))
+  expect((await ui.find({ key: 'new-2' }))?.props.value).toBeUndefined()
   await ui.unmount()
 })
 

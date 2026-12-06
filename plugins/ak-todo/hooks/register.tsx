@@ -21,7 +21,10 @@ const PENDING = { plugin: 'ak-todo', key: 'pending' } as const
 const PANE_CLOSED = { plugin: 'ak-todo', key: 'isPaneClosed' } as const
 const PANE_OPEN = { plugin: 'ak-todo', key: 'isPaneOpen' } as const
 const VIEW = { plugin: 'ak-todo', key: 'view' } as const
-const VIEW_START: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number } = { kind: 'task', open: [] }
+const VIEW_START: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number; draft?: string; editDraft?: string } = {
+  kind: 'task',
+  open: [],
+}
 // The add and edit fields' height: in a column box a field of several lines spans the pane on the
 // desktop app, where a one-line field keeps its own narrow width.
 const FIELD_ROWS = 3
@@ -242,10 +245,6 @@ async function fits($: EngineInterface, text: string): Promise<boolean> {
 
 /** A pane button that is a command: runs it as `/todo` would, and publishes. */
 async function pressCommand($: EngineInterface, cmd: Cmd, republish: () => void): Promise<void> {
-  if (cmd.kind === 'sel') {
-    const selection = await $.ui.selection()
-    if (selection && !(await fits($, selection.text))) return
-  }
   await runCommand($, cmd)
   republish()
 }
@@ -488,11 +487,11 @@ export const register: Register = on => {
       const isDone = entry.status === 'done'
       const isOpen = view.menu === id
       const isEditing = isOpen && view.editing === id && Input !== undefined
-      // A text too long stays in its field, to be shortened there.
+      // A text too long stays in its field as its value, to be shortened there.
       const submitEdit = async (value: string) => {
-        if (!(await fits($, value))) return
+        if (!(await fits($, value))) return setView($, { editDraft: value })
         await pressEntry($, id, now => ({ kind: 'edit', ref: now, text: value }), republish)
-        await setView($, { editing: undefined })
+        await setView($, { editing: undefined, editDraft: undefined })
       }
 
       return (
@@ -524,7 +523,7 @@ export const register: Register = on => {
             <Text size="caption" dimColor tabular>
               {ref}
             </Text>
-            <Button key={`open-${id}`} label={isOpen ? '▼' : '▶\uFE0E'} plain dimColor onPress={() => void setView($, { menu: isOpen ? undefined : id, editing: undefined })} />
+            <Button key={`open-${id}`} label={isOpen ? '▼' : '▶\uFE0E'} plain dimColor onPress={() => void setView($, { menu: isOpen ? undefined : id, editing: undefined, editDraft: undefined })} />
           </Box>
           {/* Edited on a line of its own under the head: the desktop app draws an Input at its own
               width, and beside the number and the triangle it would push them out of the pane. */}
@@ -532,7 +531,7 @@ export const register: Register = on => {
             // A column, as the showcase's multi-line field sits in one: a row box draws its child at
             // the child's own width, a column stretches it across.
             <Box key={`edit-box-${id}`} flexDirection="column" marginTop={1}>
-              <Input key={`text-${id}`} value={entry.text} rows={FIELD_ROWS} submitLabel={t.save} autoFocus onSubmit={(value: string) => void submitEdit(value)} />
+              <Input key={`text-${id}`} value={view.editDraft ?? entry.text} rows={FIELD_ROWS} submitLabel={t.save} autoFocus onSubmit={(value: string) => void submitEdit(value)} />
             </Box>
           )}
           {isOpen && (
@@ -542,7 +541,7 @@ export const register: Register = on => {
               {isTask && !isDone && (
                 <Button key={`later-${id}`} label={entry.isDeferred ? t.backLabel : t.laterLabel} onPress={onEntry(id, now => ({ kind: 'later', ref: now }))} />
               )}
-              {Input && !isEditing && <Button key={`edit-${id}`} label={t.edit} onPress={() => void setView($, { editing: id })} />}
+              {Input && !isEditing && <Button key={`edit-${id}`} label={t.edit} onPress={() => void setView($, { editing: id, editDraft: undefined })} />}
               {at > 0 && <Button key={`up-${id}`} label="↑" plain onPress={onEntry(id, now => ({ kind: 'move', ref: now, to: Number(now.slice(1)) - 1 }))} />}
               {at >= 0 && at < group.length - 1 && (
                 <Button key={`down-${id}`} label="↓" plain onPress={onEntry(id, now => ({ kind: 'move', ref: now, to: Number(now.slice(1)) + 1 }))} />
@@ -574,11 +573,19 @@ export const register: Register = on => {
       )
     const isNote = view.kind === 'note'
     const added = view.added ?? 0
-    // The field empties after an add, and keeps a text too long to be shortened there.
+    // The field empties after an add. A text too long comes back in a new field as its value, to
+    // be shortened there: a field holds a value only from its first drawing.
+    const keepDraft = (text: string) => setView($, { draft: text, added: added + 1 })
     const submitNew = async (value: string) => {
-      if (!(await fits($, value))) return
+      if (!(await fits($, value))) return keepDraft(value)
       await pressCommand($, { kind: 'add', entry: view.kind, text: value }, republish)
-      await setView($, { added: added + 1 })
+      await setView($, { added: added + 1, draft: undefined })
+    }
+    // A selection too long lands in the add field the same way; a surface without one refuses it.
+    const takeSelection = async () => {
+      const selection = await $.ui.selection()
+      if (selection && !(await fits($, selection.text))) return Input ? keepDraft(selection.text) : undefined
+      await pressCommand($, { kind: 'sel', entry: view.kind }, republish)
     }
 
     return (
@@ -591,13 +598,14 @@ export const register: Register = on => {
             <Button key="kind-task" label={t.kindTask} plain={isNote ? true : undefined} dimColor={isNote} onPress={() => void setView($, { kind: 'task' })} />
             <Button key="kind-note" label={t.kindNote} plain={isNote ? undefined : true} dimColor={!isNote} onPress={() => void setView($, { kind: 'note' })} />
             <Box flexGrow={1} />
-            <Button key="take-sel" label={t.takeSelection} plain onPress={command({ kind: 'sel', entry: view.kind })} />
+            <Button key="take-sel" label={t.takeSelection} plain onPress={() => void takeSelection()} />
           </Box>
           {Input && (
             // A column stretches the field across the card; a row would keep it at its own width.
             <Box key="new-box" flexDirection="column" marginTop={1}>
               <Input
                 key={`new-${added}`}
+                value={view.draft}
                 rows={FIELD_ROWS}
                 placeholder={isNote ? t.notePlaceholder : t.taskPlaceholder}
                 submitLabel={t.add}

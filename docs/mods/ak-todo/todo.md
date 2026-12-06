@@ -115,8 +115,9 @@ or `off`, `/todo model haiku` or `sonnet`, or the two pickers in the mod's card 
   reload and a compaction keep it.
 - An entry holds at most 500 characters on one line, a conversation at most 100 entries, the trash
   the last 50. A longer text is refused, never cut: `/todo` and `/note` answer how long it is, the
-  pane shows a toast and keeps the text in its field to shorten, Claude's `todo` tool gets an error
-  that asks for a shorter text, and detection skips the item.
+  pane shows a toast and keeps the text in its field to shorten (a selection too long lands in the
+  add field), Claude's `todo` tool gets an error that asks for a shorter text, and detection skips
+  the item.
 - Every text you delete is remembered for the conversation, so Claude cannot add it back. Restoring
   it from the trash lifts that.
 - Lists untouched for 30 days are dropped at a session start. When the store is full, the lists of

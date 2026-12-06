@@ -27,9 +27,10 @@ declare module 'claude-code' {
       isPaneOpen: boolean
       /**
        * The pane's own view: the row being edited, the kind a new entry gets, the open folds, the
-       * open row, and how many were added (the add field's key, so it empties after each).
+       * open row, how many were added (the add field's key, so it empties after each), and the
+       * text a field got back as too long, to be shortened there.
        */
-      view: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number }
+      view: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number; draft?: string; editDraft?: string }
     }
   }
 }
