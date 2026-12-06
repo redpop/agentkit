@@ -5,7 +5,9 @@ export type { Entry, Kind, Owner, Status, TodoList }
 /** An entry with the number the person sees: `T1`, `N1`. */
 export type Numbered = { ref: string; entry: Entry }
 /** Why a change was not made. */
-export type Failure = { error: 'empty' | 'full' | 'removed' | 'not-found' | 'owned-by-user' | 'not-a-task' }
+export type Failure =
+  | { error: 'empty' | 'full' | 'removed' | 'not-found' | 'owned-by-user' | 'not-a-task' }
+  | { error: 'too-long'; length: number }
 /** A change that was made: the new list and the entry it concerns. */
 export type Changed = { list: TodoList; entry: Entry }
 
@@ -17,12 +19,27 @@ const MAX_REMOVED = 500
 
 export const emptyList = (now: number): TodoList => ({ v: 1, nextId: 1, entries: [], trash: [], removed: [], touched: now })
 
-/** One line: control characters become spaces, runs of white space one, cut to MAX_TEXT characters. */
-export const clean = (text: string): string =>
-  Array.from(text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim())
-    .slice(0, MAX_TEXT)
-    .join('')
-    .trim()
+/** One line: control characters become spaces, runs of white space one. */
+export const oneLine = (text: string): string =>
+  text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** The characters a text holds once it is one line, as MAX_TEXT counts them. */
+export const lengthOf = (text: string): number => Array.from(oneLine(text)).length
+
+/**
+ * One line, cut to MAX_TEXT characters: for texts already stored, shown or compared. A new text is
+ * never cut: `add` and `update` refuse one that is too long, so no entry ends mid-sentence.
+ */
+export const clean = (text: string): string => Array.from(oneLine(text)).slice(0, MAX_TEXT).join('').trim()
+
+/** A new entry text as stored, or why it cannot be: empty, or longer than MAX_TEXT. */
+const entryText = (raw: string): { text: string } | Failure => {
+  const text = oneLine(raw)
+  if (text === '') return { error: 'empty' }
+  const length = Array.from(text).length
+
+  return length > MAX_TEXT ? { error: 'too-long', length } : { text }
+}
 
 /** The form texts are compared in: cleaned, lower case. */
 export const normalise = (text: string): string => clean(text).toLowerCase()
@@ -63,8 +80,9 @@ const remember = (removed: string[], texts: string[]): string[] => {
 }
 
 export const add = (list: TodoList, item: { kind: Kind; text: string; owner: Owner }, now: number): Changed | Failure => {
-  const text = clean(item.text)
-  if (text === '') return { error: 'empty' }
+  const checked = entryText(item.text)
+  if ('error' in checked) return checked
+  const { text } = checked
   if (list.entries.length >= MAX_ENTRIES) return { error: 'full' }
   if (item.owner === 'claude' && list.removed.includes(text.toLowerCase())) return { error: 'removed' }
   const entry: Entry = { id: list.nextId, kind: item.kind, text, owner: item.owner, ...(item.kind === 'task' ? { status: 'open' as const } : {}) }
@@ -82,8 +100,9 @@ export const update = (
   const old = list.entries.find(e => e.id === id)
   if (!old) return { error: 'not-found' }
   if (old.kind === 'note' && (patch.status !== undefined || patch.isDeferred !== undefined)) return { error: 'not-a-task' }
-  const text = patch.text === undefined ? old.text : clean(patch.text)
-  if (text === '') return { error: 'empty' }
+  const checked = patch.text === undefined ? { text: old.text } : entryText(patch.text)
+  if ('error' in checked) return checked
+  const { text } = checked
   // Claude may not bring back, through a new text, what the user removed.
   if (by === 'claude' && normalise(text) !== normalise(old.text) && list.removed.includes(normalise(text))) return { error: 'removed' }
   const { isDeferred: _, ...rest } = old

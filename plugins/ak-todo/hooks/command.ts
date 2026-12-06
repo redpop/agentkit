@@ -1,6 +1,6 @@
 import type { Lang } from './i18n'
 import { texts } from './i18n'
-import { add, clearDone, move, numbered, remove, resolve, restore, update } from './list'
+import { MAX_TEXT, add, clearDone, move, numbered, remove, resolve, restore, update } from './list'
 import type { Changed, Entry, Failure, Kind, TodoList } from './list'
 
 /** What `/todo` or `/note` was asked to do. */
@@ -83,7 +83,16 @@ const refOf = (list: TodoList, entry: Entry): string => {
 export const applyCommand = (list: TodoList, cmd: Cmd, now: number, lang: Lang): Applied => {
   const t = texts(lang)
   const failed = (failure: Failure, ref = ''): Applied => ({
-    reply: failure.error === 'empty' ? t.empty : failure.error === 'full' ? t.full : failure.error === 'not-a-task' ? t.notATask(ref) : t.notFound(ref),
+    reply:
+      failure.error === 'empty'
+        ? t.empty
+        : failure.error === 'full'
+          ? t.full
+          : failure.error === 'too-long'
+            ? t.tooLong(failure.length, MAX_TEXT)
+            : failure.error === 'not-a-task'
+              ? t.notATask(ref)
+              : t.notFound(ref),
   })
   // A changed entry is echoed with its new number; the hidden line tells Claude what the person did.
   const echo = (result: Changed | Failure, reply: (ref: string, text: string) => string, what: string, ref = ''): Applied => {

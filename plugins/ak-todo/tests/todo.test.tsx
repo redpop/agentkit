@@ -420,6 +420,54 @@ test('Edit swaps the row for an input and saves the new text', OWNED, async ($, 
   await ui.unmount()
 })
 
+test('/todo with a text over 500 adds nothing and says how long it is', OWNED, async ($, on) => {
+  const { stored } = engine(on)
+  await start($)
+  expect((await run($, 'todo', 'w'.repeat(501))).text).toBe('Too long: 501 characters, at most 500. Nothing saved: shorten it.')
+  expect(stored['list:S1']).toBeUndefined()
+})
+
+test('the input keeps a text over 500, adds nothing and shows a toast', OWNED, async ($, on) => {
+  const { stored, toasts } = engine(on)
+  await start($)
+  const ui = await $.ui.mount(PANE)
+  await ui.input({ key: 'new-0', text: 'v'.repeat(520) })
+  expect(stored['list:S1']).toBeUndefined()
+  expect(toasts).toContain('Too long: 520 characters, at most 500. Nothing saved: shorten it.')
+  // Not lost: a new field holds the text, to shorten it there.
+  expect((await ui.find({ key: 'new-1' }))?.props.value).toBe('v'.repeat(520))
+  await ui.unmount()
+})
+
+test('Edit with a text over 500 keeps the old text and the field open', OWNED, async ($, on) => {
+  const { stored, toasts } = engine(on, { 'list:S1': listOf(['task', 'old']) })
+  await start($)
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'open-1' })
+  await ui.press({ key: 'edit-1' })
+  await ui.input({ key: 'text-1', text: 'u'.repeat(700) })
+  expect((stored['list:S1'] as TodoList).entries[0]?.text).toBe('old')
+  expect(toasts).toContain('Too long: 700 characters, at most 500. Nothing saved: shorten it.')
+  expect((await ui.find({ key: 'text-1' }))?.props.value).toBe('u'.repeat(700))
+  await ui.unmount()
+})
+
+test('taking a selection over 500 in the pane adds nothing and puts it in the field', OWNED, async ($, on) => {
+  const { selection, stored, toasts } = engine(on)
+  await start($)
+  selection.text = 's'.repeat(800)
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'take-sel' })
+  expect(stored['list:S1']).toBeUndefined()
+  expect(toasts).toContain('Too long: 800 characters, at most 500. Nothing saved: shorten it.')
+  expect((await ui.find({ key: 'new-1' }))?.props.value).toBe('s'.repeat(800))
+  // Shortened there, it is added and the field after it is empty.
+  await ui.input({ key: 'new-1', text: 's'.repeat(400) })
+  expect((stored['list:S1'] as TodoList).entries[0]?.text).toBe('s'.repeat(400))
+  expect((await ui.find({ key: 'new-2' }))?.props.value).toBeUndefined()
+  await ui.unmount()
+})
+
 test('a row shows its actions only once opened, one row at a time', OWNED, async ($, on) => {
   engine(on, { 'list:S1': listOf(['task', 'a'], ['task', 'b']) })
   await start($)

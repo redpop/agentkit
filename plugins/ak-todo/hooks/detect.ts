@@ -1,4 +1,4 @@
-import { clean, numbered } from './list'
+import { numbered, oneLine } from './list'
 import type { TodoList } from './list'
 
 // The most items one answer adds.
@@ -20,7 +20,10 @@ export const detectPrompt = (answer: string, list: TodoList): string => {
   return [`Answer:\n${answer}`, known.length > 0 ? `Already on the list (skip these):\n${known.join('\n')}` : ''].filter(Boolean).join('\n\n')
 }
 
-/** The strings of the JSON array in the reply, cleaned, at most 5; none for anything else. */
+/**
+ * The strings of the JSON array in the reply, each on one line, at most 5; none for anything else.
+ * Not cut: adding refuses an item that is too long, rather than keep half of it.
+ */
 export const parseDetected = (reply: string): string[] => {
   const match = /\[[\s\S]*\]/.exec(reply)
   if (!match) return []
@@ -32,5 +35,5 @@ export const parseDetected = (reply: string): string[] => {
   }
   if (!Array.isArray(value) || !value.every(item => typeof item === 'string')) return []
 
-  return value.map(clean).filter(text => text !== '').slice(0, MAX_DETECTED)
+  return value.map(oneLine).filter(text => text !== '').slice(0, MAX_DETECTED)
 }
