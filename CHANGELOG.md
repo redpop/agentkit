@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ak-todo` — a text over 500 characters is refused, never cut: no entry ends mid-sentence any more.
   Claude's `todo` tool answers with the length and asks for a shorter text, and its description
   names the limit; `/todo` and `/note` reply `Too long: 742 characters, at most 500. Nothing saved:
-  shorten it.` (`Zu lang: …`); the pane shows that as a toast and keeps the text in its field;
-  detection skips such an item.
+  shorten it.` (`Zu lang: …`); the pane shows that as a toast and keeps the text in its field, a
+  selection too long in the add field; detection skips such an item.
 
 ## [1.73.3] - 2026-12-01
 
