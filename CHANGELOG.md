@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.4] - 2026-12-06
+
+### 🐛 Fixed
+
+- `ak-todo` — a text over 500 characters is refused, never cut: no entry ends mid-sentence any more.
+  Claude's `todo` tool answers with the length and asks for a shorter text, and its description
+  names the limit; `/todo` and `/note` reply `Too long: 742 characters, at most 500. Nothing saved:
+  shorten it.` (`Zu lang: …`); the pane shows that as a toast and keeps the text in its field;
+  detection skips such an item.
+
 ## [1.73.3] - 2026-12-01
 
 ### 🐛 Fixed
