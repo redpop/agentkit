@@ -1,7 +1,7 @@
 import type { ToolSpec } from 'claude-code'
 
 import { listContext } from './context'
-import { add, move, numbered, remove, update } from './list'
+import { MAX_TEXT, add, move, numbered, remove, update } from './list'
 import type { Changed, Entry, Failure, Kind, Status, TodoList } from './list'
 
 /** What the model may send; `applyTool` checks every field itself. */
@@ -23,7 +23,9 @@ export const TOOL: ToolSpec = {
     "Reads and changes this session's list of tasks and notes (ak-todo). Address entries by the id " +
     'shown in the list you receive each turn. Notes are context to keep in mind. You may add entries ' +
     "and change the user's (text, status, deferred, order) but not remove them: ask the user instead. " +
-    'You cannot add again what the user removed.',
+    'You cannot add again what the user removed. A text holds at most ' + MAX_TEXT + ' characters ' +
+    'and a longer one is refused, not cut: keep entries short and name the ticket, file or document ' +
+    'that holds the detail.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -45,7 +47,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const refOf = (list: TodoList, entry: Entry): string =>
   [...numbered(list).tasks, ...numbered(list).notes].find(n => n.entry.id === entry.id)?.ref ?? `id ${entry.id}`
 
-const REASONS: Record<Failure['error'], string> = {
+const REASONS: Record<Exclude<Failure['error'], 'too-long'>, string> = {
   empty: 'The text is empty.',
   full: 'The list is full (100 entries).',
   removed: 'The user removed this entry earlier. Do not add it again.',
@@ -54,8 +56,14 @@ const REASONS: Record<Failure['error'], string> = {
   'owned-by-user': 'That entry belongs to the user. Ask them before removing it.',
 }
 
+const reason = (failure: Failure): string =>
+  failure.error === 'too-long'
+    ? `The text has ${failure.length} characters; at most ${MAX_TEXT} fit. Nothing was saved. Shorten it ` +
+      'and send it again; leave the detail in a ticket, file or document and name it in the text.'
+    : REASONS[failure.error]
+
 const answer = (list: TodoList, result: Changed | Failure, verb: string): { list?: TodoList; text: string } => {
-  if ('error' in result) return { text: REASONS[result.error] }
+  if ('error' in result) return { text: reason(result) }
 
   return { list: result.list, text: `${verb}: ${refOf(result.list, result.entry)} id=${result.entry.id}.\n${listContext(result.list) ?? 'The session list is empty.'}` }
 }

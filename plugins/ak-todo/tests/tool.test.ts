@@ -24,6 +24,12 @@ test('add without a kind adds a task', () => {
   expect(applyTool(emptyList(T), { action: 'add', text: 'x' }, T).list?.entries[0]?.kind).toBe('task')
 })
 
+test('add of a text over 500 saves nothing and tells Claude to shorten it', () => {
+  const result = applyTool(emptyList(T), { action: 'add', text: 'z'.repeat(742) }, T)
+  expect(result.list).toBeUndefined()
+  expect(result.text.startsWith('The text has 742 characters; at most 500 fit. Nothing was saved.')).toBe(true)
+})
+
 test('done on a user task works', () => {
   const result = applyTool(withEntries(['task', 'Fix login', 'user']), { action: 'done', id: 1 }, T)
   expect(result.list?.entries[0]?.status).toBe('done')

@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { MAX_ENTRIES, add, clean, emptyList, move, numbered, remove, resolve, restore, update } from '../hooks/list'
+import { MAX_ENTRIES, MAX_TEXT, add, clean, emptyList, move, numbered, remove, resolve, restore, update } from '../hooks/list'
 import type { Changed, Failure, Kind, Owner, TodoList } from '../hooks/list'
 
 const T = 1_000
@@ -43,6 +43,19 @@ test('cleans a newline and ESC to one line and caps at 500', () => {
   expect(text.includes('\n')).toBe(false)
   expect(text.includes('\u001b')).toBe(false)
   expect(text.length).toBe(500)
+})
+
+test('refuses a text longer than 500 rather than cut it, and keeps one of exactly 500', () => {
+  expect(add(emptyList(T), { kind: 'task', text: 'x'.repeat(MAX_TEXT + 1), owner: 'claude' }, T)).toEqual({ error: 'too-long', length: 501 })
+  // Counted once on one line: the runs of white space that become one space do not count.
+  const fits = 'x'.repeat(MAX_TEXT - 2) + '\n\n\n y'
+  expect(ok(add(emptyList(T), { kind: 'note', text: fits, owner: 'user' }, T)).entry.text.length).toBe(MAX_TEXT)
+})
+
+test('refuses an update to a text longer than 500 and keeps the old text', () => {
+  const list = withEntries(['task', 'short'])
+  expect(update(list, 1, { text: 'y'.repeat(600) }, T, 'claude')).toEqual({ error: 'too-long', length: 600 })
+  expect(list.entries[0]?.text).toBe('short')
 })
 
 test('refuses an entry that is empty once cleaned', () => {

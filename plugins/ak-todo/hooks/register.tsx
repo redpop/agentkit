@@ -6,7 +6,7 @@ import type { Applied, Cmd } from './command'
 import { EMPTY_CONTEXT, joinNotes, listContext, unsent } from './context'
 import { DETECT_SYSTEM, detectPrompt, parseDetected } from './detect'
 import { languageFor, learnLanguage, texts } from './i18n'
-import { add, clean, emptyList, emptyTrash, normalise, numbered, resolve, update } from './list'
+import { MAX_TEXT, add, clean, emptyList, emptyTrash, lengthOf, normalise, numbered, resolve, update } from './list'
 import type { Entry, Kind, Numbered, TodoList } from './list'
 import { conversationId, loadList, loadSettings, parseList, pruneStale, saveList, saveSettings } from './store'
 import { TOOL, applyTool } from './tool'
@@ -228,8 +228,24 @@ async function toggleFold($: EngineInterface, fold: string): Promise<void> {
   await setView($, { open: open.includes(fold) ? open.filter(f => f !== fold) : [...open, fold] })
 }
 
+/**
+ * Whether a text from the pane fits an entry; when it does not, a toast says so. The pane drops a
+ * command's reply, and a refusal it dropped would read as a text that was lost.
+ */
+async function fits($: EngineInterface, text: string): Promise<boolean> {
+  const length = lengthOf(text)
+  if (length <= MAX_TEXT) return true
+  await $.ui.toast(texts(await languageFor($)).tooLong(length, MAX_TEXT))
+
+  return false
+}
+
 /** A pane button that is a command: runs it as `/todo` would, and publishes. */
 async function pressCommand($: EngineInterface, cmd: Cmd, republish: () => void): Promise<void> {
+  if (cmd.kind === 'sel') {
+    const selection = await $.ui.selection()
+    if (selection && !(await fits($, selection.text))) return
+  }
   await runCommand($, cmd)
   republish()
 }
@@ -472,6 +488,12 @@ export const register: Register = on => {
       const isDone = entry.status === 'done'
       const isOpen = view.menu === id
       const isEditing = isOpen && view.editing === id && Input !== undefined
+      // A text too long stays in its field, to be shortened there.
+      const submitEdit = async (value: string) => {
+        if (!(await fits($, value))) return
+        await pressEntry($, id, now => ({ kind: 'edit', ref: now, text: value }), republish)
+        await setView($, { editing: undefined })
+      }
 
       return (
         <Box key={`row-${id}`} flexDirection="column" {...(isOpen ? card : { marginBottom: isTerminal ? 0 : 'xs' })}>
@@ -510,7 +532,7 @@ export const register: Register = on => {
             // A column, as the showcase's multi-line field sits in one: a row box draws its child at
             // the child's own width, a column stretches it across.
             <Box key={`edit-box-${id}`} flexDirection="column" marginTop={1}>
-              <Input key={`text-${id}`} value={entry.text} rows={FIELD_ROWS} submitLabel={t.save} autoFocus onSubmit={(value: string) => void pressEntry($, id, now => ({ kind: 'edit', ref: now, text: value }), republish).then(() => setView($, { editing: undefined }))} />
+              <Input key={`text-${id}`} value={entry.text} rows={FIELD_ROWS} submitLabel={t.save} autoFocus onSubmit={(value: string) => void submitEdit(value)} />
             </Box>
           )}
           {isOpen && (
@@ -552,6 +574,12 @@ export const register: Register = on => {
       )
     const isNote = view.kind === 'note'
     const added = view.added ?? 0
+    // The field empties after an add, and keeps a text too long to be shortened there.
+    const submitNew = async (value: string) => {
+      if (!(await fits($, value))) return
+      await pressCommand($, { kind: 'add', entry: view.kind, text: value }, republish)
+      await setView($, { added: added + 1 })
+    }
 
     return (
       <Box flexDirection="column">
@@ -573,7 +601,7 @@ export const register: Register = on => {
                 rows={FIELD_ROWS}
                 placeholder={isNote ? t.notePlaceholder : t.taskPlaceholder}
                 submitLabel={t.add}
-                onSubmit={(value: string) => void pressCommand($, { kind: 'add', entry: view.kind, text: value }, republish).then(() => setView($, { added: added + 1 }))}
+                onSubmit={(value: string) => void submitNew(value)}
               />
             </Box>
           )}

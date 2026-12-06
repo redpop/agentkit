@@ -86,7 +86,9 @@ once.
 
 - A tool `todo` (`mcp__ak-todo__todo`) with the actions `list`, `add`, `update`, `done`, `remove`
   and `move`. Claude addresses entries by id. Removing one of your entries is refused with the
-  answer that Claude should ask you; adding a text you deleted is refused too.
+  answer that Claude should ask you; adding a text you deleted is refused too, and so is a text over
+  500 characters, with its length and the request to shorten it. The tool's description names the
+  limit.
 - With every prompt the current list goes to Claude as context the transcript does not show, and
   with it one line per change you made since its last turn. An empty list sends only the rule to add
   work Claude sets aside. The list is headed as reference only, with the rules that Claude starts a
@@ -112,7 +114,9 @@ or `off`, `/todo model haiku` or `sonnet`, or the two pickers in the mod's card 
 - The list is held in the session and stored under the conversation's id, so a restart, a hot
   reload and a compaction keep it.
 - An entry holds at most 500 characters on one line, a conversation at most 100 entries, the trash
-  the last 50.
+  the last 50. A longer text is refused, never cut: `/todo` and `/note` answer how long it is, the
+  pane shows a toast and keeps the text in its field to shorten, Claude's `todo` tool gets an error
+  that asks for a shorter text, and detection skips the item.
 - Every text you delete is remembered for the conversation, so Claude cannot add it back. Restoring
   it from the trash lifts that.
 - Lists untouched for 30 days are dropped at a session start. When the store is full, the lists of
