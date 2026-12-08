@@ -372,9 +372,11 @@ diff <(sed -n '/^import/,$p' plugins/ak-mods/tests/fixture/mod.tsx |
 To test a mod's publish path in its own tests, stand in for `ak-mods`, as
 `plugins/ak-keepwarm/tests/keepwarm.test.tsx` does. The stand-in is a test-only inline plugin:
 
-- It is named `ak-mods`, at `tier: 'prepend'`. Only under that name are the switches it writes
-  `ak-mods`'s state, which the mod's `state.set` hook on `{ plugin: 'ak-mods', key: 'on' }`
-  hears.
+- It is named `ak-mods`, at `tier: 'user'`, where the real `ak-mods` loads. Only under that name
+  are the switches it writes `ak-mods`'s state, which the mod's `state.set` hook on
+  `{ plugin: 'ak-mods', key: 'on' }` hears. At `prepend` or `append` the engine treats it as an
+  organization's mod, whose calls a person's hooks never hear: the switch lands, the hook stays
+  silent, and a test of switching back on fails.
 - Its `engine.create` hook adds a fake `mods` noun: `declare` switches the mod on, `isOn` and `set`
   read and write the `on` switches, and `segment` reports each segment as a toast the test reads.
 - It registers a command (`/stand-in on|off|…`) that the test runs to switch the mod. The test's

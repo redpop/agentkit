@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.73.6] - 2026-12-08
+
+### 📝 Documentation
+
+- `docs/mods/writing-a-mod.md` — a mod's test stands in for `ak-mods` at `tier: 'user'`, where the
+  real `ak-mods` loads. At `prepend` or `append` the engine treats the stand-in as an organization's
+  mod, whose calls a person's hooks never hear, and a test of switching back on fails. The
+  stand-ins in the tests of `ak-ci`, `ak-keepwarm`, `ak-pause`, `ak-session-id`, `ak-showcase`,
+  `ak-skills`, `ak-todo` and `ak-usage` moved there; all their tests pass again.
+
 ## [1.73.5] - 2026-12-08
 
 ### 🐛 Fixed
