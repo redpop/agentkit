@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.73.6] - 2026-12-08
 
-### 📚 Documentation
+### 📝 Documentation
 
 - `docs/mods/writing-a-mod.md` — a mod's test stands in for `ak-mods` at `tier: 'user'`, where the
   real `ak-mods` loads. At `prepend` or `append` the engine treats the stand-in as an organization's
