@@ -503,14 +503,18 @@ export const register: Register = on => {
             )}
             {/* Claude's mark runs on at the text's end, nested in it: in a column of its own it took
                 the text's width, on a line of its own under the text it cost every entry a line. The
-                dim middle dot parts it from the text, the no-break spaces keep it beside the last
-                word; neither is struck through. */}
-            <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+                dim middle dot parts it from the text; neither is struck through. A plain space before
+                the dot lets the mark wrap to the next line: glued to the last word by no-break spaces,
+                a long last word and the mark made one run wider than a narrow card, and it stuck out
+                at the right. The no-break space after the dot keeps the dot with the mark.
+                minWidth 0: a flex item is never narrower than its longest run by default, so a long
+                path in the text pushed the number and the triangle out of the card. */}
+            <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
               <Text dimColor={isDone} strikethrough={isDone}>
                 {clean(entry.text)}
                 {entry.owner === 'claude' && (
                   <Text size="caption" dimColor strikethrough={false}>
-                    {'\u00A0·\u00A0'}
+                    {' ·\u00A0'}
                   </Text>
                 )}
                 {entry.owner === 'claude' && (
@@ -520,10 +524,13 @@ export const register: Register = on => {
                 )}
               </Text>
             </Box>
-            <Text size="caption" dimColor tabular>
-              {ref}
-            </Text>
-            <Button key={`open-${id}`} label={isOpen ? '▼' : '▶\uFE0E'} plain dimColor onPress={() => void setView($, { menu: isOpen ? undefined : id, editing: undefined, editDraft: undefined })} />
+            {/* Never shrunk: the text gives way, the number and the triangle keep their width. */}
+            <Box flexDirection="row" alignItems="flex-start" columnGap={1} flexShrink={0}>
+              <Text size="caption" dimColor tabular>
+                {ref}
+              </Text>
+              <Button key={`open-${id}`} label={isOpen ? '▼' : '▶\uFE0E'} plain dimColor onPress={() => void setView($, { menu: isOpen ? undefined : id, editing: undefined, editDraft: undefined })} />
+            </Box>
           </Box>
           {/* Edited on a line of its own under the head: the desktop app draws an Input at its own
               width, and beside the number and the triangle it would push them out of the pane. */}
@@ -642,7 +649,7 @@ export const register: Register = on => {
               <Box flexDirection="column" marginTop="xs">
                 {list.trash.map((entry: Entry, i) => (
                   <Box key={`trash-${i + 1}`} flexDirection="row" alignItems="center" columnGap={1}>
-                    <Box flexGrow={1} flexShrink={1}>
+                    <Box flexGrow={1} flexShrink={1} minWidth={0}>
                       <Text dimColor>{clean(entry.text)}</Text>
                     </Box>
                     <Button key={`restore-${i + 1}`} label={t.restore} plain onPress={command({ kind: 'restore', index: i + 1 })} />
