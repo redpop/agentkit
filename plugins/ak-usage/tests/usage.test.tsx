@@ -181,7 +181,7 @@ const owner: Register = on => {
 }
 
 // Named ak-mods: the switches it writes are that plugin's state.
-const OWNED = { plugins: [{ name: 'ak-mods', tier: 'prepend', register: owner }] } as const
+const OWNED = { plugins: [{ name: 'ak-mods', tier: 'user', register: owner }] } as const
 
 const segments = (toasts: string[]): Segment[] =>
   toasts.filter(t => t.startsWith(SEGMENT)).map(t => JSON.parse(t.slice(SEGMENT.length)) ?? undefined)

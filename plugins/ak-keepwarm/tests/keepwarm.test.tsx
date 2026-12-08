@@ -391,7 +391,7 @@ const owner: Register = on => {
 }
 
 // Named ak-mods: the switches it writes are that plugin's state.
-const OWNED = { plugins: [{ name: 'ak-mods', tier: 'prepend', register: owner }] } as const
+const OWNED = { plugins: [{ name: 'ak-mods', tier: 'user', register: owner }] } as const
 
 const segments = (toasts: string[]): Segment[] =>
   toasts.filter(t => t.startsWith(SEGMENT)).map(t => JSON.parse(t.slice(SEGMENT.length)) ?? undefined)
@@ -731,7 +731,7 @@ const broken: Register = on => {
   }))
 }
 
-test('a failing publish leaves the mod drawing its own band', { plugins: [{ name: 'ak-mods', tier: 'prepend', register: broken }] }, async ($, on) => {
+test('a failing publish leaves the mod drawing its own band', { plugins: [{ name: 'ak-mods', tier: 'user', register: broken }] }, async ($, on) => {
   engine(on, { usage: usage(200000, 0), calls: 0 })
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)

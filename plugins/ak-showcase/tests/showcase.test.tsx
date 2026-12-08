@@ -234,7 +234,7 @@ const owner: Register = on => {
   })
 }
 
-test('the demo segment carries actions', { plugins: [{ name: 'ak-mods', tier: 'prepend', register: owner }] }, async ($, on) => {
+test('the demo segment carries actions', { plugins: [{ name: 'ak-mods', tier: 'user', register: owner }] }, async ($, on) => {
   const { toasts } = engine(on)
   await start($)
 

@@ -150,7 +150,7 @@ const owner: Register = on => {
   })
 }
 
-const OWNED = { plugins: [{ name: 'ak-mods', tier: 'prepend', register: owner }] } as const
+const OWNED = { plugins: [{ name: 'ak-mods', tier: 'user', register: owner }] } as const
 
 const segments = (toasts: string[]): Segment[] =>
   toasts.filter(t => t.startsWith(SEGMENT)).map(t => JSON.parse(t.slice(SEGMENT.length)) ?? undefined)
