@@ -31,5 +31,9 @@ ak-notifications plugin is added.
 
 - Ensure your terminal app has macOS notification permissions (System Settings > Notifications)
 - Adjust volume in the `afplay -v` parameter (0.0 to 1.0) if the sound is too loud or quiet
-- Both hooks are non-blocking and exit quickly to avoid delaying Claude Code
-- These hooks are macOS-only; they will not work on Linux or Windows
+- Both hooks run `afplay` and `osascript` in the background and always exit 0, so Claude Code
+  does not wait for the sound to finish
+- These hooks are macOS-only. Without `afplay` or `osascript` (Linux, Windows, CI) they do nothing
+  and report no error
+- Do not enable this plugin together with `done-sound` from another marketplace: both play a
+  sound on a permission prompt, so you hear two. Enable only one of them
