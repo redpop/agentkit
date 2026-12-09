@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.75.0] - 2026-12-09
+
+### ✨ Added
+
+- `ak-writing:clear-docs-de` — `confluence.py build` turns a Markdown link to `#name` into a
+  Confluence anchor link and gives the matching heading an `anchor` macro; a link without its
+  heading is an error.
+
+### 🔄 Changed
+
+- `ak-writing:clear-docs-de` — the term table moves to the end of the text, as its last section
+  „Begriffe“. A sentence at the start points to it with a link, so a long table no longer pushes the
+  content down. The rules keep one meaning per term. `check_text.py` hints when the section is
+  missing, not at the end or has no table, or when the pointer sentence is missing.
+
 ## [1.74.0] - 2026-12-09
 
 ### ✨ Added
