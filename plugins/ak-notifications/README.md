@@ -6,7 +6,8 @@ Platform-specific notification hooks for Claude Code (macOS).
 
 | Hook | Trigger | Action |
 |------|---------|--------|
-| Sound alert | Permission prompt | Plays Tink.aiff sound |
+| Done sound | Reply finished (`Stop`) | Plays Tink.aiff sound |
+| Sound alert | Permission prompt | Plays Glass.aiff sound |
 | Desktop banner | Idle prompt | Shows macOS notification |
 
 ## Requirements
@@ -15,8 +16,8 @@ Platform-specific notification hooks for Claude Code (macOS).
 
 ## Conflicts
 
-Do not enable this plugin together with `done-sound` from another marketplace: both play a sound on
-a permission prompt, so you hear two. Enable only one of them.
+This plugin behaves like `done-sound` from another marketplace: the same sounds on the same events.
+Enable only one of them, or every event plays twice.
 
 ## Installation
 

@@ -64,7 +64,7 @@
     {
       "name": "ak-notifications",
       "source": "./plugins/ak-notifications",
-      "description": "Platform-specific notification hooks for permission prompts and idle alerts (macOS)",
+      "description": "Platform-specific notification hooks for finished replies, permission prompts and idle alerts (macOS)",
       "version": "1.73.7",
       "category": "utilities",
       "keywords": ["notifications", "sound", "macos", "alerts"],

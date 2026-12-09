@@ -6,7 +6,7 @@ Hooks are automated actions triggered by Claude Code tool events. They run shell
 
 | Hook Group | Plugin | Trigger | Description |
 |------------|--------|---------|-------------|
-| [Notification Hooks](ak-notifications/notification-hooks.md) | ak-notifications | Permission/Idle prompts | Sound alerts and desktop notifications |
+| [Notification Hooks](ak-notifications/notification-hooks.md) | ak-notifications | Reply finished, Permission/Idle prompts | Sound alerts and desktop notifications |
 | [Mod switcher](../mods/ak-mods/switcher.md) | ak-mods | Session start/end, commands, rendering | Hooks module (TSX) behind the Mods pane and the shared band |
 | [CI](../mods/ak-ci/ci.md) | ak-ci | Session start/end, prompts, turn completion, Bash calls, commands, rendering | Hooks module (TSX) that shows the merge or pull request and its pipeline or checks |
 | [Keep warm](../mods/ak-keepwarm/keepwarm.md) | ak-keepwarm | Turn steps, commands, rendering | Hooks module (TSX) that pings the prompt cache |
