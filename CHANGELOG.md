@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.75.1] - 2026-12-09
+
+### 🐛 Fixed
+
+- `ak-writing:clear-docs-de` — `check_text.py` asks for a link `[Begriffe](#begriffe)` in the opening
+  instead of the bare word, and treats a leading heading as a title only when it is the only
+  level-1 heading, so a pointer inside the first section no longer passes. `confluence.py build`
+  no longer reports anchor links that a code block shows as an example.
+
 ## [1.75.0] - 2026-12-09
 
 ### ✨ Added
