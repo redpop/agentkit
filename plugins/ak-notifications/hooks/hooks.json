@@ -1,13 +1,23 @@
 {
-  "description": "macOS notification hooks: sound on permission prompt, banner on idle",
+  "description": "macOS notification hooks: sound when a reply is done, sound on permission prompt, banner on idle",
   "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "(command -v afplay >/dev/null 2>&1 && afplay -v 0.4 /System/Library/Sounds/Tink.aiff &) >/dev/null 2>&1 </dev/null; exit 0"
+          }
+        ]
+      }
+    ],
     "Notification": [
       {
         "matcher": "permission_prompt",
         "hooks": [
           {
             "type": "command",
-            "command": "afplay -v 0.5 /System/Library/Sounds/Tink.aiff"
+            "command": "(command -v afplay >/dev/null 2>&1 && afplay -v 0.4 /System/Library/Sounds/Glass.aiff &) >/dev/null 2>&1 </dev/null; exit 0"
           }
         ]
       },
@@ -16,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "osascript -e 'display notification \"Claude is waiting for input\" with title \"Claude Code\"'"
+            "command": "(command -v osascript >/dev/null 2>&1 && osascript -e 'display notification \"Claude is waiting for your input\" with title \"Claude Code\"' &) >/dev/null 2>&1 </dev/null; exit 0"
           }
         ]
       }

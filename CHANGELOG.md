@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.74.0] - 2026-12-09
+
+### ✨ Added
+
+- `ak-notifications` — a sound when Claude finishes a reply (`Stop`): Tink at 40% volume.
+
+### 🔄 Changed
+
+- `ak-notifications` — the permission prompt plays Glass instead of Tink, at 40% instead of 50%
+  volume, so it sounds different from the end of a reply. The idle banner reads `Claude is waiting
+  for your input`. The plugin now behaves like `done-sound` from another marketplace; the README
+  says to enable only one of them, or every event plays twice.
+
+## [1.73.7] - 2026-12-09
+
+### 🐛 Fixed
+
+- `ak-notifications` — the sound on a permission prompt and the banner on an idle prompt run in the
+  background and always exit 0: Claude Code no longer waits about a second for each sound, and
+  without `afplay` or `osascript` (Linux, CI) the hooks do nothing instead of failing. The README
+  warns that together with `done-sound` from another marketplace a permission prompt plays two
+  sounds, so enable only one.
+
 ## [1.73.6] - 2026-12-08
 
 ### 📝 Documentation
