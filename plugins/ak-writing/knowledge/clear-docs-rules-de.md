@@ -145,7 +145,7 @@ Fachbegriffe erklärt der Abschnitt [Begriffe](#begriffe) am Ende.
 | Keine neuen Fakten | neue Daten, Versionen, Zahlen, URLs, Ticket-Nummern | `WARNUNG` |
 | Passiv, Nominalstil, lange Wörter, Abkürzungen, unerklärte Akronyme | Muster im Text | `HINWEIS` |
 | Begriffstabelle am Ende | Abschnitt „Begriffe“ fehlt, steht nicht am Ende oder hat keine Tabelle | `HINWEIS` |
-| Hinweissatz am Anfang | kein „Begriffe“ vor dem ersten Abschnitt | `HINWEIS` |
+| Hinweissatz am Anfang | kein Link `[Begriffe](#begriffe)` vor dem ersten Abschnitt | `HINWEIS` |
 
 Das Skript erkennt die Satzart nicht sicher. Ob ein Satz eine Anweisung ist, entscheidest du.
 Hinweise sind Vorschläge. Prüfe jeden Hinweis und entscheide selbst.

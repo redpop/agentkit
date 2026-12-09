@@ -299,8 +299,10 @@ def build(args):
         used.add(number)
         return macros[number]
 
-    anchors = set(re.findall(r'<ac:parameter ac:name="">([^<]*)</ac:parameter>', body))
-    for name in sorted(set(re.findall(r'<ac:link ac:anchor="([^"]*)"', body)) - anchors):
+    # Code blocks may show storage markup as an example: it is no link.
+    markup = re.sub(r"<!\[CDATA\[.*?\]\]>", "", body, flags=re.S)
+    anchors = set(re.findall(r'<ac:parameter ac:name="">([^<]*)</ac:parameter>', markup))
+    for name in sorted(set(re.findall(r'<ac:link ac:anchor="([^"]*)"', markup)) - anchors):
         problems.append(f"Link auf #{name}: keine Überschrift mit diesem Anker")
     body = PLACEHOLDER.sub(put_back, body)
     for number in sorted(set(macros) - used):
