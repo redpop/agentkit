@@ -7,9 +7,10 @@
 
 Two modes. **Rewrite** takes an existing text and changes only its form: every code span, path, date,
 version, number and decision stays. **Write** drafts a new doc from sources the user names, such as
-code or tickets, and takes every fact from them. In both modes the text starts with a term table that
-fixes one meaning per technical term, and unclear terms go to the user as questions before the
-text is finished. Gaps stay marked as gaps; the skill never fills one with a guess.
+code or tickets, and takes every fact from them. In both modes the text ends with a term table in the
+section „Begriffe“ that fixes one meaning per technical term, and a sentence at the start links to it.
+Unclear terms go to the user as questions before the text is finished. Gaps stay marked as gaps;
+the skill never fills one with a guess.
 
 The rules: instructions at most 20 words, descriptions at most 25, one statement per sentence, at most
 6 sentences per paragraph, active voice, verbs instead of nominal style, compounds of at most 3 parts,
@@ -35,13 +36,14 @@ Both scripts need python3 3.9 or later and nothing beyond its standard library. 
 skill still works, checks by hand and says so, and uploads nothing to Confluence.
 
 - `scripts/check_text.py` counts words per sentence (code spans left out) and sentences per paragraph,
-  and flags passive, nominal style, long words, abbreviations and unexplained acronyms. With
-  `--original` it reports every code span, code block, diagram, image, date, version, ticket number,
-  URL and number missing from the new text, and warns about new facts. It reports in German:
-  `FEHLER`, `WARNUNG`, `HINWEIS`.
+  and flags passive, nominal style, long words, abbreviations, unexplained acronyms and a term table
+  that is not at the end. With `--original` it reports every code span, code block, diagram, image,
+  date, version, ticket number, URL and number missing from the new text, and warns about new facts.
+  It reports in German: `FEHLER`, `WARNUNG`, `HINWEIS`.
 - `scripts/confluence.py` saves the macros, images and page links of a Confluence page byte for byte,
-  replaces them with placeholders, and puts them back with their `macro-id` after the rewrite. It
-  never uploads; the skill uploads only after the user's explicit yes.
+  replaces them with placeholders, and puts them back with their `macro-id` after the rewrite. A link
+  to `#begriffe` becomes an anchor link to that heading. It never uploads; the skill uploads only
+  after the user's explicit yes.
 
 ## Examples
 

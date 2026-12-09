@@ -20,6 +20,9 @@ MAX_INSTRUCTION = 20
 MAX_DESCRIPTION = 25
 MAX_PARAGRAPH_SENTENCES = 6
 
+# The term table is the last section, under this heading.
+TERMS_HEADING = "Begriffe"
+
 # Abbreviations whose dots do not end a sentence. Spaces inside them become
 # non-breaking spaces so that "z. B." counts as one word.
 ABBREVIATIONS = [
@@ -69,10 +72,11 @@ FENCE = re.compile(r"^\s*(```+|~~~+)")
 class Unit:
     """A piece of running text: a paragraph, a list item or a table cell."""
 
-    def __init__(self, kind, line, text):
+    def __init__(self, kind, line, text, level=0):
         self.kind = kind
         self.line = line
         self.text = text
+        self.level = level
 
 
 def parse_markdown(source):
@@ -110,7 +114,8 @@ def parse_markdown(source):
             continue
         if re.match(r"#{1,6}\s", stripped):
             flush()
-            units.append(Unit("heading", i + 1, stripped.lstrip("#").strip()))
+            level = len(stripped) - len(stripped.lstrip("#"))
+            units.append(Unit("heading", i + 1, stripped[level:].strip(), level))
             i += 1
             continue
         if not stripped or re.fullmatch(r"[-*_]{3,}", stripped):
@@ -243,6 +248,26 @@ def check_rules(units, tables, report):
                     report.hint(unit.line, f"„{acronym}“ erklären oder in die Begriffstabelle aufnehmen")
 
 
+def check_terms(units, tables, report):
+    """The term table is the last section, and the opening points to it."""
+    headings = [unit for unit in units if unit.kind == "heading"]
+    terms = next((h for h in headings if plain(h.text).strip() == TERMS_HEADING), None)
+    if terms is None:
+        report.hint(0, f"Kein Abschnitt „{TERMS_HEADING}“: Fehlt die Begriffstabelle am Ende?")
+        return
+    after = [h for h in headings if h.line > terms.line and h.level <= terms.level]
+    if after:
+        report.hint(after[0].line, f"Abschnitt „{TERMS_HEADING}“ steht nicht am Ende: danach folgt „{show(after[0].text, 60)}“")
+    section_end = after[0].line if after else float("inf")
+    if not any(terms.line < line < section_end for line, _ in tables):
+        report.hint(terms.line, f"Unter „{TERMS_HEADING}“ steht keine Tabelle")
+    # The opening is the text before the first section; a title on top is skipped.
+    body = units[1:] if units and units[0].kind == "heading" else units
+    opening_end = next((unit.line for unit in body if unit.kind == "heading"), terms.line)
+    if not any(re.search(r"\b" + TERMS_HEADING + r"\b", unit.text) for unit in body if unit.line < opening_end):
+        report.hint(0, f"Am Anfang fehlt der Satz, der auf den Abschnitt „{TERMS_HEADING}“ am Ende verweist")
+
+
 def storage_to_markdown(source):
     """Rough view of Confluence storage format, good enough to extract facts.
 
@@ -341,8 +366,7 @@ def main():
         print_sentences(units)
         return
     check_rules(units, tables, report)
-    if not tables:
-        report.hint(0, "Keine Tabelle gefunden: Fehlt die Begriffstabelle am Anfang?")
+    check_terms(units, tables, report)
     if args.original:
         with open(args.original, encoding="utf-8") as handle:
             original = handle.read()

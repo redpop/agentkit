@@ -11,7 +11,8 @@ Ein Text nach diesen Regeln ist deshalb nicht „STE-konform“.
 | --- | --- |
 | Anweisung | Ein Satz, der sagt, was jemand tun soll. Meist im Imperativ. |
 | Beschreibung | Ein Satz, der erklärt, wie etwas ist oder funktioniert. |
-| Begriffstabelle | Die Tabelle am Anfang eines Textes. Sie legt für jeden Fachbegriff eine Bedeutung fest. |
+| Begriffstabelle | Die Tabelle im letzten Abschnitt „Begriffe“ eines Textes. Sie legt für jeden Fachbegriff eine Bedeutung fest. |
+| Hinweissatz | Der Satz am Anfang eines Textes, der auf den Abschnitt „Begriffe“ verweist. |
 | Code-Span | Text in Backticks, zum Beispiel `npm run lint`. |
 
 ## 1. Satzlänge
@@ -86,11 +87,51 @@ Typische Signale sind „erfolgt“, „durchführen“, „vornehmen“ und Wö
 ## 9. Ein Begriff, eine Bedeutung
 
 - Lege jeden Fachbegriff in der Begriffstabelle fest.
-- Verwende danach nur diesen Begriff. Wechsle nicht zu Synonymen.
+- Verwende im ganzen Text nur diesen Begriff. Wechsle nicht zu Synonymen.
 - Hat ein Wort im Original zwei Bedeutungen, trenne sie. Beispiel:
   - „validieren“ heißt: ein Programm kontrolliert automatisch, zum Beispiel `npm run lint`.
   - „prüfen“ heißt: ein Mensch sieht sich etwas an und entscheidet.
 - Übernimm Begriffe aus Diagrammen. Ein Begriff im Text muss zur Beschriftung im Diagramm passen.
+
+## 10. Begriffstabelle am Ende
+
+- Die Begriffstabelle steht im letzten Abschnitt. Der Abschnitt heißt „Begriffe“.
+- Nach dem Abschnitt „Begriffe“ folgt kein weiterer Abschnitt. Unterabschnitte darin sind erlaubt.
+- Vor dem ersten Abschnitt steht der Hinweissatz. Er verweist auf den Abschnitt „Begriffe“.
+- Das Wort „Begriffe“ im Hinweissatz ist ein Link auf den Abschnitt: `[Begriffe](#begriffe)`.
+- In Confluence wird der Link zu einem Anker-Link. Das erledigt `confluence.py build`.
+
+Vorher:
+
+```text
+# Deployment
+
+| Begriff | Bedeutung |
+| --- | --- |
+| Release | Eine Version mit Tag im Repository. |
+
+## Ablauf
+
+…
+```
+
+Nachher:
+
+```text
+# Deployment
+
+Fachbegriffe erklärt der Abschnitt [Begriffe](#begriffe) am Ende.
+
+## Ablauf
+
+…
+
+## Begriffe
+
+| Begriff | Bedeutung |
+| --- | --- |
+| Release | Eine Version mit Tag im Repository. |
+```
 
 ## Was das Prüfskript kontrolliert
 
@@ -102,7 +143,9 @@ Typische Signale sind „erfolgt“, „durchführen“, „vornehmen“ und Wö
 | Absatz höchstens 6 Sätze | jeder Absatz | `WARNUNG` |
 | Inhalt aus dem Original erhalten | Code-Spans, Codeblöcke, Diagramme, Bilder, Makro-Platzhalter, URLs, Daten, Versionen, Ticket-Nummern, Zahlen | `FEHLER` |
 | Keine neuen Fakten | neue Daten, Versionen, Zahlen, URLs, Ticket-Nummern | `WARNUNG` |
-| Passiv, Nominalstil, lange Wörter, Abkürzungen, unerklärte Akronyme, fehlende Begriffstabelle | Muster im Text | `HINWEIS` |
+| Passiv, Nominalstil, lange Wörter, Abkürzungen, unerklärte Akronyme | Muster im Text | `HINWEIS` |
+| Begriffstabelle am Ende | Abschnitt „Begriffe“ fehlt, steht nicht am Ende oder hat keine Tabelle | `HINWEIS` |
+| Hinweissatz am Anfang | kein „Begriffe“ vor dem ersten Abschnitt | `HINWEIS` |
 
 Das Skript erkennt die Satzart nicht sicher. Ob ein Satz eine Anweisung ist, entscheidest du.
 Hinweise sind Vorschläge. Prüfe jeden Hinweis und entscheide selbst.

@@ -34,7 +34,8 @@ mode is still unclear, ask.
 | --- | --- |
 | original | The text the user wants rewritten. |
 | source | Material for a new doc: code, tickets, notes, statements of the user. |
-| term table | The table at the start of the text (Begriffstabelle). It fixes exactly one meaning per technical term. |
+| term table | The table in the last section of the text, „Begriffe“ (Begriffstabelle). It fixes exactly one meaning per technical term. |
+| pointer sentence | The sentence at the start of the text that points to the section „Begriffe“ (Hinweissatz). |
 | fact | Everything that is not form: code, paths, dates, versions, numbers, decisions, diagram labels. |
 | open question | A term or fact you do not understand for certain. |
 
@@ -45,11 +46,13 @@ mode is still unclear, ask.
 3. Collect every technical term. Note what each one means in this text.
 4. If a term has two meanings, split it into two terms.
 5. Collect open questions. Ask them before you finish the text.
-6. Write the term table.
+6. Settle the term table.
 7. Write the text by the rules.
-8. Check the text with the check script.
-9. Fix every `FEHLER`. Weigh every `WARNUNG` and `HINWEIS`.
-10. Show the user the result and the list of open questions.
+8. Put the term table at the end, as the last section „Begriffe“.
+9. Put the pointer sentence at the start.
+10. Check the text with the check script.
+11. Fix every `FEHLER`. Weigh every `WARNUNG` and `HINWEIS`.
+12. Show the user the result and the list of open questions.
 
 ## Writing rules (short form)
 
@@ -62,8 +65,33 @@ mode is still unclear, ask.
 - Write procedures as numbered lists. One step is one action.
 - Replace abbreviations such as `ggf.`, `bzw.` and `vs.`. Explain jargon such as `YAGNI`.
 - Use each term only in the meaning the term table gives it.
+- The term table is the last section, „Begriffe“. The pointer sentence at the start points to it.
 
 Example of split meanings: „validieren“ means a program checks; „prüfen“ means a person looks at it.
+
+## Term table at the end
+
+A long table at the start pushes the actual content down, so the term table goes at the end:
+
+```markdown
+# Titel
+
+Fachbegriffe erklärt der Abschnitt [Begriffe](#begriffe) am Ende.
+
+## Erster Abschnitt
+
+…
+
+## Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| … | … |
+```
+
+- The pointer sentence stands before the first section. Its word „Begriffe“ links to the section.
+- No section follows „Begriffe“.
+- In Confluence, `confluence.py build` turns the link into an anchor link.
 
 ## Content stays unchanged
 
@@ -107,6 +135,8 @@ The script reports in German, as the text it checks:
 - `FEHLER` – sentence too long, or a fact of the original is missing. Fix every one.
 - `WARNUNG` – sentence too long if it is an instruction, paragraph too long, or a new fact. Decide.
 - `HINWEIS` – passive, nominal style, long word, abbreviation, unexplained acronym. Decide.
+- `HINWEIS` on the term table – the section „Begriffe“ is missing, not at the end or has no table, or
+  the pointer sentence is missing. Decide.
 - `--sentences` lists every sentence it found with its word count, to spot wrongly split sentences.
 - `--no-hints` hides the hints.
 
