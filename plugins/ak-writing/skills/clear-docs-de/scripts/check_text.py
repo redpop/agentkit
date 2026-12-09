@@ -20,8 +20,10 @@ MAX_INSTRUCTION = 20
 MAX_DESCRIPTION = 25
 MAX_PARAGRAPH_SENTENCES = 6
 
-# The term table is the last section, under this heading.
+# The term table is the last section, under this heading. The pointer
+# sentence at the start links to it with this fragment.
 TERMS_HEADING = "Begriffe"
+TERMS_LINK = re.compile(r"\[[^\]]*\]\(#begriffe\)")
 
 # Abbreviations whose dots do not end a sentence. Spaces inside them become
 # non-breaking spaces so that "z. B." counts as one word.
@@ -261,11 +263,13 @@ def check_terms(units, tables, report):
     section_end = after[0].line if after else float("inf")
     if not any(terms.line < line < section_end for line, _ in tables):
         report.hint(terms.line, f"Unter „{TERMS_HEADING}“ steht keine Tabelle")
-    # The opening is the text before the first section; a title on top is skipped.
-    body = units[1:] if units and units[0].kind == "heading" else units
+    # The opening is the text before the first section. A title on top is skipped:
+    # a leading level-1 heading that is the only one of its level.
+    titled = units[0].kind == "heading" and units[0].level == 1 and sum(h.level == 1 for h in headings) == 1
+    body = units[1:] if titled else units
     opening_end = next((unit.line for unit in body if unit.kind == "heading"), terms.line)
-    if not any(re.search(r"\b" + TERMS_HEADING + r"\b", unit.text) for unit in body if unit.line < opening_end):
-        report.hint(0, f"Am Anfang fehlt der Satz, der auf den Abschnitt „{TERMS_HEADING}“ am Ende verweist")
+    if not any(TERMS_LINK.search(unit.text) for unit in body if unit.line < opening_end):
+        report.hint(0, f"Am Anfang fehlt der Satz mit dem Link [{TERMS_HEADING}](#begriffe) auf den Abschnitt am Ende")
 
 
 def storage_to_markdown(source):
