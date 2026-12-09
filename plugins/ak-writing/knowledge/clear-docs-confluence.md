@@ -31,7 +31,9 @@ there. It needs python3 3.9 or later. Without python3, upload nothing.
 5. Read `macros/index.txt`. It lists every placeholder with macro type, `macro-id` and content.
 6. Write the text as Markdown, working from `macros/page-with-placeholders.xml`.
 7. Put every placeholder in its place. Macros and images stand alone on a line. Links and emoticons
-   stay inside the sentence.
+   stay inside the sentence. A placeholder inside a heading stays in the heading, such as
+   `## {{macro:2}}Begriffe`. Write the pointer sentence with a link to the section „Begriffe“:
+   `[Begriffe](#begriffe)`.
 8. Check the text against the original:
 
    ```bash
@@ -59,6 +61,9 @@ there. It needs python3 3.9 or later. Without python3, upload nothing.
 - A placeholder without a file is a `FEHLER`. A macro without a placeholder is a `FEHLER` too.
 - `&`, `<` and `>` in the text become `&amp;`, `&lt;` and `&gt;`. Code spans become `<code>`.
 - New code blocks become a `code` macro without `macro-id`; Confluence assigns one itself.
+- A link `[text](#name)` becomes an anchor link: `<ac:link ac:anchor="name">`. The heading whose
+  fragment is `name` gets an `anchor` macro of that name, so `## Begriffe` becomes the anchor
+  `begriffe`. An anchor link without its heading is a `FEHLER`.
 - The result is well-formed XML.
 
 ## Diagrams
@@ -74,6 +79,8 @@ there. It needs python3 3.9 or later. Without python3, upload nothing.
   blocks, links, images, bold and italic.
 - Links to Confluence pages, emoticons and task lists stay as unchanged placeholders, so their link
   text does not change.
+- An anchor link already on the page stays a placeholder too. The check script does not recognize a
+  pointer sentence holding a placeholder: weigh that `HINWEIS` yourself.
 - The converter does not carry over page layouts (`ac:layout`). If the page has columns or sections,
   ask the user before uploading.
 - Inline comments hang on the old text and lose their place in a rewrite. Tell the user beforehand.

@@ -12,7 +12,8 @@ Two steps:
   python3 confluence.py build TEXT.md MACRO_DIR -o BODY.xml [--original PAGE.xml]
       Converts the Markdown into storage format, puts every macro back unchanged
       and checks the result: all placeholders known, every macro used, every
-      ac:macro-id of the original still there, well-formed XML.
+      ac:macro-id of the original still there, every link to #name has its
+      heading, well-formed XML.
 
 The script never talks to Confluence. Uploading is a separate, confirmed step.
 Standard library only.
@@ -112,6 +113,9 @@ def inline(text):
         part = escape(part.replace("\\|", "|"))
         part = re.sub(r"!\[[^\]]*\]\(([^)\s]+)\)",
                       lambda m: '<ac:image><ri:attachment ri:filename="' + m.group(1).replace('"', "&quot;") + '" /></ac:image>', part)
+        part = re.sub(r"\[([^\]]+)\]\(#([^)\s]+)\)",
+                      lambda m: '<ac:link ac:anchor="' + m.group(2).replace('"', "&quot;") + '"><ac:link-body>'
+                      + m.group(1) + "</ac:link-body></ac:link>", part)
         part = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)",
                       lambda m: '<a href="' + m.group(2).replace('"', "&quot;") + '">' + m.group(1) + "</a>", part)
         part = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", part)
@@ -128,6 +132,17 @@ def code_macro(language, body):
     parameter = f'<ac:parameter ac:name="language">{escape(language)}</ac:parameter>' if language else ""
     return ('<ac:structured-macro ac:name="code" ac:schema-version="1">' + parameter
             + "<ac:plain-text-body>" + cdata(body) + "</ac:plain-text-body></ac:structured-macro>")
+
+
+def anchor_macro(name):
+    return ('<ac:structured-macro ac:name="anchor" ac:schema-version="1"><ac:parameter ac:name="">'
+            + escape(name).replace('"', "&quot;") + "</ac:parameter></ac:structured-macro>")
+
+
+def slug(heading):
+    """The fragment GitHub and GitLab give a heading: `## Begriffe` → `begriffe`."""
+    text = re.sub(r"\{\{macro:\d+\}\}|[`*]|(?<!\w)_|_(?!\w)", "", heading).strip().lower()
+    return re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text))
 
 
 LIST_ITEM = re.compile(r"^(\s*)([-*+]|\d+[.)])\s+(.*)$")
@@ -187,6 +202,9 @@ def table_cells(row):
 
 def markdown_to_storage(source):
     lines, out, i = source.splitlines(), [], 0
+    # A link to #name jumps to the heading with that fragment. Confluence gives
+    # headings ids of its own, so the heading gets an anchor macro of that name.
+    targets = set(re.findall(r"\]\(#([^)\s]+)\)", source))
     while i < len(lines):
         line, stripped = lines[i], lines[i].strip()
         fence = re.match(r"^\s*(```+|~~~+)\s*([\w+-]*)", line)
@@ -208,7 +226,9 @@ def markdown_to_storage(source):
             i += 1
         elif re.match(r"#{1,6}\s", stripped):
             level = len(stripped) - len(stripped.lstrip("#"))
-            out.append(f"<h{level}>" + inline(stripped[level:].strip()) + f"</h{level}>")
+            heading = stripped[level:].strip()
+            anchor = anchor_macro(slug(heading)) if slug(heading) in targets else ""
+            out.append(f"<h{level}>" + anchor + inline(heading) + f"</h{level}>")
             i += 1
         elif re.fullmatch(r"[-*_]{3,}", stripped):
             out.append("<hr />")
@@ -279,6 +299,9 @@ def build(args):
         used.add(number)
         return macros[number]
 
+    anchors = set(re.findall(r'<ac:parameter ac:name="">([^<]*)</ac:parameter>', body))
+    for name in sorted(set(re.findall(r'<ac:link ac:anchor="([^"]*)"', body)) - anchors):
+        problems.append(f"Link auf #{name}: keine Überschrift mit diesem Anker")
     body = PLACEHOLDER.sub(put_back, body)
     for number in sorted(set(macros) - used):
         problems.append(f"Makro {{{{macro:{number}}}}} fehlt im Text ({describe(macros[number])[0]})")
