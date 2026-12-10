@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 import { runCommand } from './command'
 
 import { texts } from '../hooks/i18n'
-import { THEMES, themeOf } from '../hooks/theme'
+import { THEMES } from '../hooks/theme'
 
 const FOOTER = texts('en').footer
 
@@ -1028,18 +1028,6 @@ const shaped = async ($: Engine, on: On, theme?: string) => {
   await callAs($, 'ak-a', 'segment', { text: 'hot', parts: [{ text: 'hot', tone: 'warn' }] })
 }
 
-// `find` lists props alone: a Box's `hover` sits beside them in the drawn tree.
-const hoverOf = (tree: unknown, key: string): unknown => {
-  const node = tree as { key?: string; props?: { key?: string }; hover?: unknown; children?: unknown[] } | null
-  if (node === null || typeof node !== 'object') return undefined
-  if (node.key === key || node.props?.key === key) return node.hover
-  for (const child of Array.isArray(node) ? node : (node.children ?? [])) {
-    const found = hoverOf(child, key)
-    if (found !== undefined) return found
-  }
-  return undefined
-}
-
 const titleOf = async (ui: { findAll: (q: { type: string }) => Promise<{ text: string; props: Record<string, unknown> }[]> }) =>
   (await ui.findAll({ type: 'Text' })).find(one => one.text === 'Alpha')
 
@@ -1048,7 +1036,6 @@ test("standard keeps today's card, title and switch", { plugins: MODS }, async (
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const card = await ui.find({ key: 'mod-ak-a' })
   expect(card?.props.borderStyle).toBe('round')
-  expect(hoverOf(await ui.drawn(), 'mod-ak-a')).toBeUndefined()
   expect((await titleOf(ui))?.props).toMatchObject({ bold: true })
   expect((await titleOf(ui))?.props.color).toBeUndefined()
   expect((await ui.find({ key: 'on-ak-a' }))?.props.variant).toBeUndefined()
@@ -1067,30 +1054,4 @@ test('compact draws a single border and shows the summary only on an open card',
     await ui.press({ key: 'more-ak-a' })
     await ui.unmount()
   }
-})
-
-test('vivid adds a hover border, a primary switch and a coloured title on the desktop only', { plugins: MODS }, async ($, on) => {
-  await shaped($, on, 'vivid')
-  const desktop = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(hoverOf(await desktop.drawn(), 'mod-ak-a')).toEqual({ borderColor: themeOf('vivid').shape.hover })
-  expect((await desktop.find({ key: 'on-ak-a' }))?.props.variant).toBe('primary')
-  expect((await titleOf(desktop))?.props.color).toBe(themeOf('vivid').title.color)
-  await desktop.unmount()
-  const terminal = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await titleOf(terminal))?.props.color).toBeUndefined()
-  await terminal.unmount()
-})
-
-test('vivid draws a warning on a chip on the desktop, and plain on the terminal', { plugins: MODS }, async ($, on) => {
-  await shaped($, on, 'vivid')
-  const backgroundsOf = async (surface: 'desktop' | 'terminal') => {
-    const ui = await $.ui.mount({ ...PANE, surface })
-    const found = (await ui.findAll({ type: 'Text' })).filter(one => one.text === 'hot').map(one => one.props.backgroundColor)
-    await ui.unmount()
-    return found
-  }
-  const chip = themeOf('vivid').chips?.warn
-  expect(chip).toBeDefined()
-  expect(await backgroundsOf('desktop')).toContain(chip)
-  expect((await backgroundsOf('terminal')).filter(one => one !== undefined)).toEqual([])
 })

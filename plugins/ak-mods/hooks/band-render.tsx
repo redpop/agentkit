@@ -192,20 +192,17 @@ export const toneProps = (
   tone: ModsTone | undefined,
   surface?: string,
   theme: ModsTheme = STANDARD,
-): { color?: string; bold?: true; dimColor?: true; backgroundColor?: string } => {
+): { color?: string; bold?: true; dimColor?: true } => {
   const isDesktop = surface === 'desktop'
   // The desktop app paints no theme key on text: there a tone takes the theme's fixed colour.
   const desktop = theme.text
-  // A theme with chips sets the run on its tone's tint, on the desktop only.
-  const chip = (key: 'warn' | 'alert' | 'info') =>
-    isDesktop && theme.chips !== undefined ? { backgroundColor: theme.chips[key] } : {}
 
   return tone === 'warn'
-    ? { color: isDesktop ? desktop.warn : 'warning', ...chip('warn') }
+    ? { color: isDesktop ? desktop.warn : 'warning' }
     : tone === 'alert'
-      ? { color: isDesktop ? desktop.alert : 'error', bold: true, ...chip('alert') }
+      ? { color: isDesktop ? desktop.alert : 'error', bold: true }
       : tone === 'info'
-        ? { color: isDesktop ? desktop.info : 'suggestion', ...chip('info') }
+        ? { color: isDesktop ? desktop.info : 'suggestion' }
         : tone === 'dim'
           ? { dimColor: true }
           : {}
