@@ -7,7 +7,7 @@ import { texts } from '../hooks/i18n'
 import { initialOn, pruneKeys } from '../hooks/switches'
 import { THEMES } from '../hooks/theme'
 
-const ALL_THEMES = THEMES.map(theme => texts('en').themeTitles[theme.name]).join(', ')
+const ALL_THEMES = THEMES.map(theme => theme.label).join(', ')
 
 // As in noun.test.ts, every `$.mods`, `$.state` and `$.store` read is made
 // from inside a consumer plugin: the test's own `$` carries none of them.
@@ -481,10 +481,4 @@ test('a failing theme write answers themeFailed and leaves the state', { plugins
   const ran = await runCommand($, 'ak-mods', 'theme standard')
   expect(ran.text).toBe(texts('en').themeFailed)
   expect(await call($, 'ak-a', 'theme')).toBe(before)
-})
-
-test('session start mirrors a stored unknown theme as standard', { plugins: PLUGINS }, async ($, on) => {
-  engine(on, { theme: 'gone' })
-  await start($)
-  expect(await call($, 'ak-a', 'theme')).toBe('standard')
 })

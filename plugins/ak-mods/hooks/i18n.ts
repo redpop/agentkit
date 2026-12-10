@@ -68,8 +68,6 @@ const EN = {
   themeSet: (title: string) => `Theme set to ${title}.`,
   themeList: (titles: string, active: string) => `Themes: ${titles}. Active: ${active}.`,
   themeFailed: 'The theme could not be saved.',
-  /** A preset's title by its name; a name without one shows as itself. */
-  themeTitles: { standard: 'Standard', compact: 'Compact' } as Record<string, string>,
 }
 
 const DE: typeof EN = {
@@ -89,7 +87,6 @@ const DE: typeof EN = {
   themeSet: (title: string) => `Theme auf ${title} gesetzt.`,
   themeList: (titles: string, active: string) => `Themes: ${titles}. Aktiv: ${active}.`,
   themeFailed: 'Das Theme konnte nicht gespeichert werden.',
-  themeTitles: { standard: 'Standard', compact: 'Compact' },
 }
 
 /** The texts of ak-mods in a language. */

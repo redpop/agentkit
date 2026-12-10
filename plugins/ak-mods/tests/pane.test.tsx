@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 import { runCommand } from './command'
 
 import { texts } from '../hooks/i18n'
-import { THEMES } from '../hooks/theme'
+import { STANDARD, THEMES } from '../hooks/theme'
 
 const FOOTER = texts('en').footer
 
@@ -1015,7 +1015,7 @@ test('a surface without a picker shows the active theme as text', { plugins: MOD
   await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
   const ui = await $.ui.mount({ ...PANE, surface: 'mobile' })
   expect(await ui.find({ key: 'pick-theme' })).toBeUndefined()
-  expect(await ui.find({ type: 'Text', text: texts('en').themeTitles.standard })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: STANDARD.label })).toBeDefined()
   await ui.unmount()
 })
 
@@ -1054,4 +1054,20 @@ test('compact draws a single border and shows the summary only on an open card',
     await ui.press({ key: 'more-ak-a' })
     await ui.unmount()
   }
+})
+
+test('a theme another chat stored shows at the next draw', { plugins: MODS }, async ($, on) => {
+  engine(on, { theme: 'compact' })
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ key: 'pick-theme' }))?.props.value).toBe('compact')
+  await ui.unmount()
+})
+
+test('an unknown stored theme shows as standard', { plugins: MODS }, async ($, on) => {
+  engine(on, { theme: 'gone' })
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ key: 'pick-theme' }))?.props.value).toBe('standard')
+  await ui.unmount()
 })

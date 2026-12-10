@@ -31,7 +31,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
   const { Box, Button, Text } = draws
   // The reads subscribe the pane: a switch, a declare or a publish redraws it
   // (the list reads the switches and the declared mods).
-  const [list, { value: expanded = {} }, { value: menu = {} }, { value: stored = {} }, { value: width = e.props.bodyColumns }, isMoved, { value: themeName }] =
+  const [list, { value: expanded = {} }, { value: menu = {} }, { value: stored = {} }, { value: width = e.props.bodyColumns }, isMoved, , themeName] =
     await Promise.all([
       $.mods.list(),
       $.state.get({ plugin: 'ak-mods', key: 'expanded' }),
@@ -39,7 +39,9 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
       $.state.get({ plugin: 'ak-mods', key: 'segments' }),
       $.state.get({ plugin: 'ak-mods', key: 'width' }),
       $.mods.isOrderMoved(),
+      // Read for the subscription; the store decides, as for the order.
       $.state.get({ plugin: 'ak-mods', key: 'theme' }),
+      $.store.get('theme'),
     ])
 
   // The cut the band makes, counted again here, on the surfaces that draw the
@@ -59,7 +61,22 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
       : []
   const t = texts(await languageFor($))
   const theme = themeOf(themeName)
-  const themeTitle = (name: string) => t.themeTitles[name] ?? name
+  // One value from fixed options: a pick runs `command` with `prefix value`, which stores it; a
+  // surface without a picker shows the value's label.
+  const picker = (key: string, options: { value: string; label?: string }[], value: string, command: string, prefix: string) =>
+    PICKER_SURFACES.has(e.surface) && 'Select' in draws ? (
+      <draws.Select
+        key={`pick-${key}`}
+        options={options}
+        value={value}
+        onSelect={picked => {
+          // A command the host refuses changes nothing in the pane.
+          $.command.run({ command, args: `${prefix} ${picked}` }).catch(() => {})
+        }}
+      />
+    ) : (
+      <Text key={`value-${key}`}>{options.find(option => option.value === value)?.label ?? value}</Text>
+    )
   const dropped = warning(hidden, new Map(list.map(row => [row.name, row.title])), t)
   // Each row's current segment too, in its band colour: the pane draws on every
   // surface, the band only on the terminal and the desktop app.
@@ -150,7 +167,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
               // The segment takes the room and wraps as a line; the button keeps its size at the end.
               <Box flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1} marginTop={1}>
                 <Box flexGrow={1} flexShrink={1}>
-                  {segmentView(draws, e.surface, one, `text-${row.name}`, undefined, undefined, false, true, theme)}
+                  {segmentView(draws, e.surface, one, `text-${row.name}`, theme, { flows: true })}
                 </Box>
                 {one.button !== undefined && (
                   <Button
@@ -219,7 +236,6 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
               <Box flexDirection="column" rowGap="md" marginTop={1}>
                 {one.settings.rows.map(setting => {
                   const command = one.settings?.command ?? ''
-                  const picked = setting.options.find(option => option.value === setting.value)
                   // The labels in one column, as wide as the longest, so the pickers line up as the
                   // card's values do. A desktop Box counts its width in text cells.
                   const column = Math.max(...(one.settings?.rows ?? []).map(other => other.label.length))
@@ -229,19 +245,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
                       <Box width={column} flexShrink={0}>
                         <Text dimColor>{setting.label}</Text>
                       </Box>
-                      {PICKER_SURFACES.has(e.surface) && 'Select' in draws ? (
-                        <draws.Select
-                          key={`pick-${row.name}-${setting.key}`}
-                          options={setting.options}
-                          value={setting.value}
-                          onSelect={value => {
-                            // A command the host refuses changes nothing in the pane.
-                            $.command.run({ command, args: `${setting.key} ${value}` }).catch(() => {})
-                          }}
-                        />
-                      ) : (
-                        <Text key={`value-${row.name}-${setting.key}`}>{picked?.label ?? setting.value}</Text>
-                      )}
+                      {picker(`${row.name}-${setting.key}`, setting.options, setting.value, command, setting.key)}
                     </Box>
                   )
                 })}
@@ -262,23 +266,11 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
           </Box>
         )
       })}
-      {/* The theme is the whole pane's, not a mod's: under the mods; the band's warning and the footnote stay last. A pick runs
-          `/ak-mods theme`, which stores it for every chat. A surface without a picker shows it. */}
+      {/* The theme is the whole pane's, not a mod's: under the mods; the band's warning and the
+          footnote stay last. A pick runs `/ak-mods theme`, which stores it for every chat. */}
       <Box flexDirection="row" alignItems="center" columnGap={1} marginTop={1}>
         <Text dimColor>{t.theme}</Text>
-        {PICKER_SURFACES.has(e.surface) && 'Select' in draws ? (
-          <draws.Select
-            key="pick-theme"
-            options={THEMES.map(one => ({ value: one.name, label: themeTitle(one.name) }))}
-            value={theme.name}
-            onSelect={value => {
-              // A command the host refuses changes nothing in the pane.
-              $.command.run({ command: 'ak-mods', args: `theme ${value}` }).catch(() => {})
-            }}
-          />
-        ) : (
-          <Text key="value-theme">{themeTitle(theme.name)}</Text>
-        )}
+        {picker('theme', THEMES.map(one => ({ value: one.name, label: one.label })), theme.name, 'ak-mods', 'theme')}
       </Box>
       {dropped !== undefined && <Text dimColor>{dropped}</Text>}
       {isMoved && (

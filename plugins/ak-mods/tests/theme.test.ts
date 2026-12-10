@@ -24,9 +24,9 @@ test('THEMES starts with standard and names are unique one-word values', () => {
 })
 
 test("standard keeps today's props", () => {
-  expect(toneProps('warn', 'desktop')).toEqual({ color: '#cd8f2d' })
-  expect(toneProps('alert', 'terminal')).toEqual({ color: 'error', bold: true })
-  const ring = ringSvg(50, 'ok')
+  expect(toneProps('warn', 'desktop', STANDARD)).toEqual({ color: '#cd8f2d' })
+  expect(toneProps('alert', 'terminal', STANDARD)).toEqual({ color: 'error', bold: true })
+  const ring = ringSvg(50, 'ok', STANDARD)
   expect(ring).toContain('.f{stroke:#2b2a27}')
   expect(ring).toContain('.t{stroke:#d9d6cf}')
 })

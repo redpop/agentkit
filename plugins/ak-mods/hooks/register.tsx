@@ -81,11 +81,6 @@ export const register: Register = on => {
     for (const key of pruneKeys(others, KEPT_SESSIONS)) {
       await $.store.delete(key)
     }
-    // The theme is every chat's: the state mirrors the stored one, a name no preset has as standard.
-    await $.store
-      .get('theme')
-      .then(stored => $.state.set(THEME, themeOf(stored).name))
-      .catch(() => undefined)
 
     return next(e)
   })
@@ -132,21 +127,20 @@ export const register: Register = on => {
   on('command.run', { command: 'ak-mods' }, async ($, e) => {
     const [sub, name] = e.args.trim().split(/\s+/)
     if (sub === 'theme') {
-      const t = texts(await languageFor($))
-      const title = (one: string) => t.themeTitles[one] ?? one
+      const [lang, stored] = await Promise.all([languageFor($), $.store.get('theme').catch(() => undefined)])
+      const t = texts(lang)
       const picked = THEMES.find(theme => theme.name === name)
       if (picked === undefined) {
-        const active = themeOf(await $.store.get('theme').catch(() => undefined)).name
-        return { text: t.themeList(THEMES.map(theme => title(theme.name)).join(', '), title(active)) }
+        return { text: t.themeList(THEMES.map(theme => theme.label).join(', '), themeOf(stored).label) }
       }
-      // The state follows the store only once it holds: pane and store never disagree.
+      // The store decides; the state changes only once the store holds, so this chat redraws with it.
       try {
         await $.store.set('theme', picked.name)
       } catch {
         return { text: t.themeFailed }
       }
       await $.state.set(THEME, picked.name).catch(() => undefined)
-      return { text: t.themeSet(title(picked.name)) }
+      return { text: t.themeSet(picked.label) }
     }
 
     const done = await togglePane($, bandWidth({ terminalColumns: e.presentation.columns }))

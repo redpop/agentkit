@@ -3,7 +3,7 @@ import type { Space } from 'claude-code'
 import type { ModsTone } from '../types'
 
 /** A colour for the light appearance and one for the dark. */
-export type Pair = { light: string; dark: string }
+type Pair = { light: string; dark: string }
 
 /**
  * How the Mods pane and the band look: every colour and spacing ak-mods draws with. One theme
@@ -12,6 +12,8 @@ export type Pair = { light: string; dark: string }
 export type ModsTheme = {
   /** One word: the value stored and the option's value. */
   name: string
+  /** What the picker and `/ak-mods theme` show: a name, the same in every language. */
+  label: string
   /**
    * Desktop ring and icon colours. A picture switches light and dark by its own colour-scheme
    * query, as the desktop gives the band no light or dark signal. `ok` is the primary colour.
@@ -42,6 +44,7 @@ const INK: Pair = { light: '#2b2a27', dark: '#ecebe6' }
 /** Today's look. A ring at rest draws in the text colour, as a tone does. */
 export const STANDARD: ModsTheme = {
   name: 'standard',
+  label: 'Standard',
   rings: {
     ok: INK,
     warn: { light: '#b7791f', dark: '#e3a53b' },
@@ -65,6 +68,7 @@ export const STANDARD: ModsTheme = {
  */
 export const COMPACT: ModsTheme = {
   name: 'compact',
+  label: 'Compact',
   rings: {
     ...STANDARD.rings,
     ok: { light: '#55534d', dark: '#c4c2bb' },

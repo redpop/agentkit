@@ -4,7 +4,7 @@ import type { ModsCardRow, ModsIcon, ModsInfo, ModsPart, ModsRow, ModsSegment, M
 import { bandWidth, layout, TOGGLE_HOTKEY, toggleLabel } from './band'
 import type { Segment } from './band'
 import { languageFor, texts } from './i18n'
-import { STANDARD, themeOf } from './theme'
+import { themeOf } from './theme'
 import type { ModsTheme } from './theme'
 import { toggleMod, togglePane } from './toggle'
 
@@ -190,30 +190,28 @@ const checked = (info: ModsInfo, stored: unknown): Segment | undefined => {
  */
 export const toneProps = (
   tone: ModsTone | undefined,
-  surface?: string,
-  theme: ModsTheme = STANDARD,
+  surface: string | undefined,
+  theme: ModsTheme,
 ): { color?: string; bold?: true; dimColor?: true } => {
-  const isDesktop = surface === 'desktop'
   // The desktop app paints no theme key on text: there a tone takes the theme's fixed colour.
-  const desktop = theme.text
+  const isDesktop = surface === 'desktop'
 
   return tone === 'warn'
-    ? { color: isDesktop ? desktop.warn : 'warning' }
+    ? { color: isDesktop ? theme.text.warn : 'warning' }
     : tone === 'alert'
-      ? { color: isDesktop ? desktop.alert : 'error', bold: true }
+      ? { color: isDesktop ? theme.text.alert : 'error', bold: true }
       : tone === 'info'
-        ? { color: isDesktop ? desktop.info : 'suggestion' }
+        ? { color: isDesktop ? theme.text.info : 'suggestion' }
         : tone === 'dim'
           ? { dimColor: true }
           : {}
 }
 
-// A ring's colours (the theme's `rings`): the light theme's in the markup, the dark theme's through
-// the colour-scheme query of the picture itself, as the desktop gives the band no light or dark
-// signal. A ring at rest draws in the text colour, as a tone does.
-
-/** A ring filled `percent` of the way round from the top, clockwise, in a tone's colour. */
-export const ringSvg = (percent: number, tone: ModsTone | undefined, theme: ModsTheme = STANDARD): string => {
+/**
+ * A ring filled `percent` of the way round from the top, clockwise, in a tone's colour: the light
+ * appearance's in the markup, the dark one's through the picture's own colour-scheme query.
+ */
+export const ringSvg = (percent: number, tone: ModsTone | undefined, theme: ModsTheme): string => {
   const { light, dark } = theme.rings[tone ?? 'ok']
   const track = theme.rings.track
   const round = 2 * Math.PI * 6
@@ -234,7 +232,7 @@ export const ringSvg = (percent: number, tone: ModsTone | undefined, theme: Mods
 }
 
 /** A line icon in a tone's colour, which follows the app's light or dark appearance as a ring's does. */
-export const iconSvg = (icon: ModsIcon, tone: ModsTone | undefined, theme: ModsTheme = STANDARD): string => {
+export const iconSvg = (icon: ModsIcon, tone: ModsTone | undefined, theme: ModsTheme): string => {
   const { light, dark } = theme.rings[tone ?? 'ok']
 
   return (
@@ -272,11 +270,8 @@ export const segmentView = (
   surface: string,
   one: Segment,
   key: string,
-  press?: () => void,
-  hotkey?: string,
-  keepsColor = false,
-  flows = false,
-  theme: ModsTheme = STANDARD,
+  theme: ModsTheme,
+  { press, hotkey, keepsColor = false, flows = false }: { press?: () => void; hotkey?: string; keepsColor?: boolean; flows?: boolean } = {},
 ) => {
   // A run's look as a Button can carry it: coloured, dim or plain. A Button draws its text in one
   // look, so a pressable line is cut where the look changes.
@@ -408,8 +403,8 @@ export const segmentText = (
   Text: ElementConstructor<TextProps>,
   one: Segment,
   key: string,
-  surface?: string,
-  theme: ModsTheme = STANDARD,
+  surface: string | undefined,
+  theme: ModsTheme,
 ) =>
   one.parts === undefined ? (
     <Text key={key} tabular {...toneProps(one.tone, surface, theme)}>
@@ -457,12 +452,14 @@ export async function renderBand(
     read = await Promise.all([
       $.mods.list(),
       $.state.get({ plugin: 'ak-mods', key: 'segments' }),
+      // Read for the subscription; the store decides, so a theme another chat picked shows at the next draw.
       $.state.get({ plugin: 'ak-mods', key: 'theme' }),
+      $.store.get('theme'),
     ])
   } catch {
     return next(e)
   }
-  const [list, { value: stored = {} }, { value: themeName }] = read
+  const [list, { value: stored = {} }, , themeName] = read
   const theme = themeOf(themeName)
   if ((e.surface !== 'terminal' && e.surface !== 'desktop') || e.props.hasSurvey) return next(e)
 
@@ -552,25 +549,21 @@ export async function renderBand(
                   which cannot press text, leaves it out. */}
               {e.surface === 'desktop' && (one.button?.isOnText === true || (one.isCompact === true && one.button !== undefined))
                 ? // The text is the segment's own button: a press runs its command, its hotkey with it.
-                  segmentView(draws, e.surface, one, `text-${one.name}`, () => {
-                    $.command.run({ command: one.button?.command ?? '', args: one.button?.args ?? '' }).catch(() => {})
-                  }, hotkeys.get(one.name), false, false, theme)
+                  segmentView(draws, e.surface, one, `text-${one.name}`, theme, {
+                    press: () => {
+                      $.command.run({ command: one.button?.command ?? '', args: one.button?.args ?? '' }).catch(() => {})
+                    },
+                    hotkey: hotkeys.get(one.name),
+                  })
                 : e.surface === 'desktop' && cardRowsOf(one) !== undefined
                   ? // Only the pane opens here, as `m` opens it too: a coloured run keeps its colour.
-                    segmentView(
-                      draws,
-                      e.surface,
-                      one,
-                      `text-${one.name}`,
-                      () => {
+                    segmentView(draws, e.surface, one, `text-${one.name}`, theme, {
+                      press: () => {
                         toggleMod($, bandWidth({ bodyColumns: e.props.bodyColumns }), one.name).catch(() => {})
                       },
-                      undefined,
-                      true,
-                      false,
-                      theme,
-                    )
-                  : segmentView(draws, e.surface, one, `text-${one.name}`, undefined, undefined, false, false, theme)}
+                      keepsColor: true,
+                    })
+                  : segmentView(draws, e.surface, one, `text-${one.name}`, theme)}
               {one.button !== undefined && one.isCompact !== true && !(e.surface === 'desktop' && one.button.isOnText === true) && (
                 <Button
                   key={`seg-${one.name}`}
