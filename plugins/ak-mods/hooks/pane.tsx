@@ -6,6 +6,12 @@ import { cardRows, drawable, segmentView } from './band-render'
 import { languageFor, texts } from './i18n'
 import { THEMES, themeOf } from './theme'
 
+// A hairline as wide as its slot: the markup is wider than any pane, and the Svg element draws it
+// at most as wide as its slot, one pixel high.
+const ruleSvg = (color: string): string =>
+  '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1" viewBox="0 0 4000 1" preserveAspectRatio="none">' +
+  `<rect width="4000" height="1" fill="${color}"/></svg>`
+
 // The surfaces that draw a `Select`: the mobile app draws none yet, and an element a surface does
 // not know renders as nothing, so the table `resolve` answers is no guide.
 const PICKER_SURFACES = new Set(['terminal', 'desktop', 'vscode'])
@@ -98,22 +104,29 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         // by side. The switch is the one framed button and never shrinks: in a narrow pane the title
         // wraps instead. The desktop app draws a Button's label and never its children, so the
         // triangle and the star are glyph labels, and the title is text beside the triangle, in the theme's weight.
-        // On a surface that draws pictures each mod sits on a faint surface of its own, edged by a
-        // hairline in the theme's border style, as grouped settings do: where a mod begins and ends shows without a
-        // rule between them, in the theme's card colours, which read on a light and a dark theme
-        // alike. The terminal parts the mods by space.
+        // On a surface that draws pictures the theme's frame parts the mods: a `card` sits each on a
+        // faint surface of its own, edged by a hairline, as grouped settings do; a `rule` draws a
+        // hairline between two mods and nothing else. Both take the theme's card colours, which read
+        // on a light and a dark theme alike. The terminal parts the mods by space.
+        const isRuled = theme.frame === 'rule' && isPictured
         const surface =
           e.surface === 'terminal'
             ? { marginBottom: theme.density.terminalGap }
             : {
-                marginBottom: theme.density.cardGap,
-                paddingX: theme.density.cardPaddingX,
+                // A rule parts the mods itself: the space above and below it is the padding alone.
+                marginBottom: isRuled ? 0 : theme.density.cardGap,
+                paddingX: isRuled ? 0 : theme.density.cardPaddingX,
                 paddingY: theme.density.cardPaddingY,
-                ...(theme.shape.border !== undefined ? { borderStyle: theme.shape.border, borderColor: theme.card.border } : {}),
-                backgroundColor: theme.card.fill,
+                ...(theme.frame === 'card'
+                  ? { borderStyle: 'round', borderColor: theme.card.border, backgroundColor: theme.card.fill }
+                  : {}),
               }
 
         return (
+          <Box key={`group-${row.name}`} flexDirection="column">
+          {isRuled && at > 0 && 'Svg' in draws && (
+            <draws.Svg key={`rule-${row.name}`} source={ruleSvg(theme.card.border)} alt="" height={1} />
+          )}
           <Box key={`mod-${row.name}`} flexDirection="column" {...surface}>
             <Box flexDirection="row" alignItems="center" columnGap={2}>
               <Box flexDirection="row" alignItems="center" columnGap={1} flexGrow={1} flexShrink={1}>
@@ -263,6 +276,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
                 )}
               </Box>
             )}
+          </Box>
           </Box>
         )
       })}

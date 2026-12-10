@@ -72,13 +72,14 @@ and `ak-keepwarm` take its tone text, the cards of the `ak-todo` pane its border
 | Theme | Look |
 | -------- | -------- |
 | `standard` | The default: rounded cards on a faint grey surface, bold titles, the summary always shown |
-| `compact` | Square hairline cards without a fill, closer together, medium titles, a softer ring at rest; the summary only in an open row |
+| `compact` | No cards: a hairline between the mods on the desktop app, less space, medium titles, a softer ring at rest; the summary only in an open row |
 
 The choice is stored at once, shared by every chat like the order: a new chat starts with it, and a
 chat open meanwhile shows it the next time its band or pane redraws. A stored name no theme has
 draws `standard`. On the terminal the tones keep following the terminal's own theme, so a theme
 there changes only the spacing, the title's weight and when the summary shows. Fonts, corner radius,
-border width and shadows are not in a theme: the hooks API draws none of them.
+border width and shadows are not in a theme: the hooks API draws none of them, and the desktop app
+rounds every border it draws, so `compact` parts the mods by a rule instead of square cards.
 
 ## Band
 

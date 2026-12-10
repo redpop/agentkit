@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 import { runCommand } from './command'
 
 import { texts } from '../hooks/i18n'
-import { STANDARD, THEMES } from '../hooks/theme'
+import { COMPACT, STANDARD, THEMES } from '../hooks/theme'
 
 const FOOTER = texts('en').footer
 
@@ -1050,11 +1050,48 @@ test("standard keeps today's card, title and switch", { plugins: MODS }, async (
   await ui.unmount()
 })
 
-test('compact draws a single border and shows the summary only on an open card', { plugins: MODS }, async ($, on) => {
+test('standard parts the mods by their cards, with no rule between them', { plugins: MODS }, async ($, on) => {
+  await shaped($, on)
+  await callAs($, 'ak-b', 'declare', { name: 'ak-b', title: 'Beta', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.findAll({ type: 'Svg' })).filter(one => one.props.height === 1)).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('compact on the desktop draws no card but a rule between the mods', { plugins: MODS }, async ($, on) => {
+  await shaped($, on, 'compact')
+  await callAs($, 'ak-b', 'declare', { name: 'ak-b', title: 'Beta', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  // The desktop app rounds every border it draws: a rule is the one plain edge it has.
+  for (const name of ['ak-a', 'ak-b']) {
+    const card = await ui.find({ key: `mod-${name}` })
+    expect(card?.props.borderStyle).toBeUndefined()
+    expect(card?.props.backgroundColor).toBeUndefined()
+    // Flush with the rule, and the space around it is the padding alone.
+    expect(card?.props).toMatchObject({ marginBottom: 0, paddingX: 0 })
+  }
+  // One rule, between the two: none above the first mod. The pane draws no other picture here.
+  const rules = (await ui.findAll({ type: 'Svg' })).filter(one => one.props.height === 1)
+  expect(rules).toHaveLength(1)
+  const rule = rules[0]
+  expect(rule).toMatchObject({ type: 'Svg', props: { height: 1 } })
+  expect(rule?.props.width).toBeUndefined()
+  expect(rule?.props.source).toContain(COMPACT.card.border)
+  await ui.unmount()
+})
+
+test('compact on the terminal parts the mods by space alone', { plugins: MODS }, async ($, on) => {
+  await shaped($, on, 'compact')
+  await callAs($, 'ak-b', 'declare', { name: 'ak-b', title: 'Beta', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
+  await ui.unmount()
+})
+
+test('compact shows the summary only on an open card', { plugins: MODS }, async ($, on) => {
   await shaped($, on, 'compact')
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    if (surface === 'desktop') expect((await ui.find({ key: 'mod-ak-a' }))?.props.borderStyle).toBe('single')
     expect(await ui.find({ type: 'Text', text: 'the summary' })).toBeUndefined()
     await ui.press({ key: 'more-ak-a' })
     expect(await ui.find({ type: 'Text', text: 'the summary' })).toBeDefined()
