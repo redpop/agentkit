@@ -99,8 +99,9 @@ once.
   work Claude sets aside. The list is headed as reference only, with the rules that Claude starts a
   task only when you ask, does not interrupt its work for a new entry, adds work it sets aside as a
   task and, once a piece of work is done, names the open tasks and asks whether to continue. To you,
-  Claude names an entry by the number the pane shows (`T1`, `N1`), never by its id, which only the
-  tool uses. Your changes are headed as no request.
+  Claude names an entry by the number the pane shows and its text (`T1 Fix login`), never by its
+  id, which only the tool uses. A number can move while Claude works; the text still names the
+  entry. Your changes are headed as no request.
 - The mod adds nothing to the system prompt. Claude Code's guard `cc-plugin-sec-default` passes a
   user-installed mod's system-prompt section by under a Team or Enterprise login, so the rules ride
   with each prompt and in the tool's description, the same everywhere.
