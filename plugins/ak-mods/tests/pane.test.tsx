@@ -1077,6 +1077,8 @@ test('compact on the desktop draws no card but a rule between the mods', { plugi
   expect(rule).toMatchObject({ type: 'Svg', props: { height: 1 } })
   expect(rule?.props.width).toBeUndefined()
   expect(rule?.props.source).toContain(COMPACT.card.border)
+  // Snapped to whole device pixels: a rule that lands between two would draw two pixels wide and soft.
+  expect(rule?.props.source).toContain('shape-rendering="crispEdges"')
   await ui.unmount()
 })
 
