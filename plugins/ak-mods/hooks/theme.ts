@@ -1,3 +1,5 @@
+import type { Space } from 'claude-code'
+
 import type { ModsTone } from '../types'
 
 /** A colour for the light appearance and one for the dark. */
@@ -22,8 +24,11 @@ export type ModsTheme = {
   text: { warn: string; alert: string; info: string }
   /** Desktop card surface, the secondary colour: one value each, as it must read on light and dark. */
   card: { border: string; fill: string }
-  /** Pane spacing in cells: a card's padding and the space under it, on the desktop and the terminal. */
-  density: { cardPaddingX: number; cardPaddingY: number; cardGap: number; terminalGap: number }
+  /**
+   * Pane spacing: a card's padding and the space under it, on the desktop and the terminal. A number
+   * is cells; a step (`'sm'`) is sized by each surface, finer than a cell on the desktop.
+   */
+  density: { cardPaddingX: Space; cardPaddingY: Space; cardGap: Space; terminalGap: Space }
 }
 
 const INK: Pair = { light: '#2b2a27', dark: '#ecebe6' }
@@ -58,7 +63,7 @@ export const LITE: ModsTheme = {
   },
   text: STANDARD.text,
   card: { border: 'rgba(127,127,127,0.16)', fill: 'rgba(127,127,127,0)' },
-  density: { cardPaddingX: 1, cardPaddingY: 0, cardGap: 1, terminalGap: 1 },
+  density: { cardPaddingX: 1, cardPaddingY: 'sm', cardGap: 'sm', terminalGap: 1 },
 }
 
 /**
