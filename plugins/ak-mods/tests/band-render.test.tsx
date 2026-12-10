@@ -1006,12 +1006,12 @@ test('a segment never shrinks: its text does not wrap inside a row it only just 
 
 test('the band draws in the picked preset', { plugins: [consumer('ak-a')] }, async ($, on) => {
   engine(on)
-  await runCommand($, 'ak-mods', 'theme bunt')
+  await runCommand($, 'ak-mods', 'theme vivid')
   await publish($, 'ak-a', 'Alpha', { text: 'hot', parts: [{ text: 'hot', tone: 'warn' }] })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   // The run sits inside the segment's Text, which reads `hot` as well: the coloured one is the run.
   const colours = (await ui.findAll({ type: 'Text' })).filter(one => one.text === 'hot').map(one => one.props.color)
-  expect(colours).toContain(themeOf('bunt').text.warn)
-  expect(themeOf('bunt').text.warn).not.toBe(STANDARD.text.warn)
+  expect(colours).toContain(themeOf('vivid').text.warn)
+  expect(themeOf('vivid').text.warn).not.toBe(STANDARD.text.warn)
   await ui.unmount()
 })

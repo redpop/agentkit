@@ -59,8 +59,8 @@ test('every preset draws ok text in the text colour, so a band at rest stays qui
   }
 })
 
-test('the drafts lite and bunt follow standard', () => {
-  expect(THEMES.map(theme => theme.name)).toEqual(['standard', 'lite', 'bunt'])
+test('the drafts compact and vivid follow standard', () => {
+  expect(THEMES.map(theme => theme.name)).toEqual(['standard', 'compact', 'vivid'])
 })
 
 test('no preset lets a card touch its own edge or the next card on the desktop', () => {

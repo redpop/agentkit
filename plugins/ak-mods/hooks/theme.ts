@@ -54,8 +54,8 @@ export const STANDARD: ModsTheme = {
  * Plainer and tighter: the card keeps its hairline and drops its fill, sits closer to the next, and
  * a ring at rest draws in a softer ink. The tones keep standard's colours: what they mean stays.
  */
-export const LITE: ModsTheme = {
-  name: 'lite',
+export const COMPACT: ModsTheme = {
+  name: 'compact',
   rings: {
     ...STANDARD.rings,
     ok: { light: '#55534d', dark: '#c4c2bb' },
@@ -70,8 +70,8 @@ export const LITE: ModsTheme = {
  * More colour: violet is the primary, a hue no tone means, so a ring at rest reads as AgentKit's own
  * and never as a warning. The card takes a violet tint; the tones run a step more saturated.
  */
-export const BUNT: ModsTheme = {
-  name: 'bunt',
+export const VIVID: ModsTheme = {
+  name: 'vivid',
   rings: {
     ok: { light: '#7448c4', dark: '#b598f2' },
     warn: { light: '#b86f00', dark: '#f2ae3c' },
@@ -86,7 +86,7 @@ export const BUNT: ModsTheme = {
 }
 
 /** Every preset, `standard` first: the order of the picker. */
-export const THEMES: readonly ModsTheme[] = [STANDARD, LITE, BUNT]
+export const THEMES: readonly ModsTheme[] = [STANDARD, COMPACT, VIVID]
 
 /** The preset named `value`, else `standard`: a name no preset has any more draws today's look. */
 export const themeOf = (value: unknown): ModsTheme => THEMES.find(theme => theme.name === value) ?? STANDARD
