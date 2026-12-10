@@ -43,7 +43,9 @@ opens only when you ask again, for the rest of the conversation.
   prompt box, after what is already there. Nothing is sent until you press Enter.
 - At the top: a switch for **Task** or **Note**, **From selection**, and a field to add an entry;
   where the pane is narrow, **From selection** moves to a line of its own.
-- The trash, when it holds entries: **Restore** per entry and **Empty trash**.
+- The trash, when it holds entries: **Restore** per entry and **Empty trash**. **Delete** on an
+  entry asks nothing, since the entry only moves to the trash. **Empty trash** asks once
+  (`Delete 3 entries for good?`), since that cannot be undone.
 
 ## Band
 

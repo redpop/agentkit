@@ -21,7 +21,7 @@ const PENDING = { plugin: 'ak-todo', key: 'pending' } as const
 const PANE_CLOSED = { plugin: 'ak-todo', key: 'isPaneClosed' } as const
 const PANE_OPEN = { plugin: 'ak-todo', key: 'isPaneOpen' } as const
 const VIEW = { plugin: 'ak-todo', key: 'view' } as const
-const VIEW_START: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number; draft?: string; editDraft?: string } = {
+const VIEW_START: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number; draft?: string; editDraft?: string; isConfirmingEmpty?: boolean } = {
   kind: 'task',
   open: [],
 }
@@ -655,9 +655,19 @@ export const register: Register = on => {
                     <Button key={`restore-${i + 1}`} label={t.restore} plain onPress={command({ kind: 'restore', index: i + 1 })} />
                   </Box>
                 ))}
-                <Box marginTop="xs">
-                  <Button key="empty-trash" label={t.emptyTrash} plain dimColor onPress={() => void clearTrash($).then(republish)} />
-                </Box>
+                {/* Deleting an entry only moves it here, so it asks nothing; emptying the trash cannot be
+                    undone and makes every text in it count as removed by the person, so it asks once. */}
+                {view.isConfirmingEmpty === true ? (
+                  <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={1} marginTop="xs">
+                    <Text>{t.confirmEmpty(list.trash.length)}</Text>
+                    <Button key="empty-trash-confirm" label={t.deleteForGood} variant="primary" onPress={() => void clearTrash($).then(() => setView($, { isConfirmingEmpty: undefined })).then(republish)} />
+                    <Button key="empty-trash-cancel" label={t.cancel} plain onPress={() => void setView($, { isConfirmingEmpty: undefined })} />
+                  </Box>
+                ) : (
+                  <Box marginTop="xs">
+                    <Button key="empty-trash" label={t.emptyTrash} plain dimColor onPress={() => void setView($, { isConfirmingEmpty: true })} />
+                  </Box>
+                )}
               </Box>
             )}
           </Box>
