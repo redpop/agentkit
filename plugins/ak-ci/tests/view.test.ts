@@ -104,7 +104,8 @@ test('a running pipeline shows a ring of its jobs, the time and the estimate', (
       { text: '!12 ', tone: 'dim' },
       { text: '4/7', tone: 'info', ring: 57 },
       { text: ' 4/7', tone: 'info' },
-      { text: ' 3:12 von ~5 min', tone: 'dim' },
+      // Short and unbreakable: a narrow pane moves the time to a line of its own, never `min` alone.
+      { text: ' 3:12\u00a0/\u00a0~5\u00a0min', tone: 'dim' },
     ],
     compact: { text: '!12 4/7' },
     tone: 'info',
