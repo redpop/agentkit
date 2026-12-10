@@ -4,6 +4,7 @@ import type { EngineInterface, RenderInput } from 'claude-code'
 import { layout } from './band'
 import { cardRows, drawable, segmentView } from './band-render'
 import { languageFor, texts } from './i18n'
+import { THEMES, themeOf } from './theme'
 
 // The surfaces that draw a `Select`: the mobile app draws none yet, and an element a surface does
 // not know renders as nothing, so the table `resolve` answers is no guide.
@@ -30,7 +31,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
   const { Box, Button, Text } = draws
   // The reads subscribe the pane: a switch, a declare or a publish redraws it
   // (the list reads the switches and the declared mods).
-  const [list, { value: expanded = {} }, { value: menu = {} }, { value: stored = {} }, { value: width = e.props.bodyColumns }, isMoved] =
+  const [list, { value: expanded = {} }, { value: menu = {} }, { value: stored = {} }, { value: width = e.props.bodyColumns }, isMoved, , themeName] =
     await Promise.all([
       $.mods.list(),
       $.state.get({ plugin: 'ak-mods', key: 'expanded' }),
@@ -38,6 +39,9 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
       $.state.get({ plugin: 'ak-mods', key: 'segments' }),
       $.state.get({ plugin: 'ak-mods', key: 'width' }),
       $.mods.isOrderMoved(),
+      // Read for the subscription; the store decides, as for the order.
+      $.state.get({ plugin: 'ak-mods', key: 'theme' }),
+      $.store.get('theme'),
     ])
 
   // The cut the band makes, counted again here, on the surfaces that draw the
@@ -56,6 +60,23 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         ).hidden
       : []
   const t = texts(await languageFor($))
+  const theme = themeOf(themeName)
+  // One value from fixed options: a pick runs `command` with `prefix value`, which stores it; a
+  // surface without a picker shows the value's label.
+  const picker = (key: string, options: { value: string; label?: string }[], value: string, command: string, prefix: string) =>
+    PICKER_SURFACES.has(e.surface) && 'Select' in draws ? (
+      <draws.Select
+        key={`pick-${key}`}
+        options={options}
+        value={value}
+        onSelect={picked => {
+          // A command the host refuses changes nothing in the pane.
+          $.command.run({ command, args: `${prefix} ${picked}` }).catch(() => {})
+        }}
+      />
+    ) : (
+      <Text key={`value-${key}`}>{options.find(option => option.value === value)?.label ?? value}</Text>
+    )
   const dropped = warning(hidden, new Map(list.map(row => [row.name, row.title])), t)
   // Each row's current segment too, in its band colour: the pane draws on every
   // surface, the band only on the terminal and the desktop app.
@@ -79,21 +100,20 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         // title, dim. On the right the standard star, then the switch: a mod's two settings side
         // by side. The switch is the one framed button and never shrinks: in a narrow pane the title
         // wraps instead. The desktop app draws a Button's label and never its children, so the
-        // triangle and the star are glyph labels, and the title is bold text beside the triangle.
-        // On a surface that draws pictures each mod sits on a faint surface of its own, rounded and
-        // edged by a hairline, as grouped settings do: where a mod begins and ends shows without a
-        // rule between them. A translucent grey reads on a light and a dark theme alike. The terminal
-        // parts the mods by space.
+        // triangle and the star are glyph labels, and the title is text beside the triangle, in the theme's weight.
+        // On a surface that draws pictures each mod sits on a faint surface of its own, edged by a
+        // hairline in the theme's border style, as grouped settings do: where a mod begins and ends shows without a
+        // rule between them, in the theme's card colours, which read on a light and a dark theme
+        // alike. The terminal parts the mods by space.
         const surface =
           e.surface === 'terminal'
-            ? { marginBottom: 2 }
+            ? { marginBottom: theme.density.terminalGap }
             : {
-                marginBottom: 1,
-                paddingX: 1,
-                paddingY: 1,
-                borderStyle: 'round',
-                borderColor: 'rgba(127,127,127,0.22)',
-                backgroundColor: 'rgba(127,127,127,0.06)',
+                marginBottom: theme.density.cardGap,
+                paddingX: theme.density.cardPaddingX,
+                paddingY: theme.density.cardPaddingY,
+                ...(theme.shape.border !== undefined ? { borderStyle: theme.shape.border, borderColor: theme.card.border } : {}),
+                backgroundColor: theme.card.fill,
               }
 
         return (
@@ -101,7 +121,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
             <Box flexDirection="row" alignItems="center" columnGap={2}>
               <Box flexDirection="row" alignItems="center" columnGap={1} flexGrow={1} flexShrink={1}>
                 <Box flexShrink={1}>
-                  <Text bold>{row.title}</Text>
+                  <Text {...theme.title}>{row.title}</Text>
                 </Box>
                 <Button
                   key={`more-${row.name}`}
@@ -136,16 +156,18 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
             </Box>
             {/* Small under the title: the size of the open card's note, which then differs by place. A
                 step of air above it, so a long line does not run up against the switch. */}
-            <Box marginTop="xs">
-              <Text size="caption" dimColor>
-                {row.summary}
-              </Text>
-            </Box>
+            {(theme.summary === 'always' || isOpen) && (
+              <Box marginTop="xs">
+                <Text size="caption" dimColor>
+                  {row.summary}
+                </Text>
+              </Box>
+            )}
             {one !== undefined && (
               // The segment takes the room and wraps as a line; the button keeps its size at the end.
               <Box flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1} marginTop={1}>
                 <Box flexGrow={1} flexShrink={1}>
-                  {segmentView(draws, e.surface, one, `text-${row.name}`, undefined, undefined, false, true)}
+                  {segmentView(draws, e.surface, one, `text-${row.name}`, theme, { flows: true })}
                 </Box>
                 {one.button !== undefined && (
                   <Button
@@ -214,7 +236,6 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
               <Box flexDirection="column" rowGap="md" marginTop={1}>
                 {one.settings.rows.map(setting => {
                   const command = one.settings?.command ?? ''
-                  const picked = setting.options.find(option => option.value === setting.value)
                   // The labels in one column, as wide as the longest, so the pickers line up as the
                   // card's values do. A desktop Box counts its width in text cells.
                   const column = Math.max(...(one.settings?.rows ?? []).map(other => other.label.length))
@@ -224,19 +245,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
                       <Box width={column} flexShrink={0}>
                         <Text dimColor>{setting.label}</Text>
                       </Box>
-                      {PICKER_SURFACES.has(e.surface) && 'Select' in draws ? (
-                        <draws.Select
-                          key={`pick-${row.name}-${setting.key}`}
-                          options={setting.options}
-                          value={setting.value}
-                          onSelect={value => {
-                            // A command the host refuses changes nothing in the pane.
-                            $.command.run({ command, args: `${setting.key} ${value}` }).catch(() => {})
-                          }}
-                        />
-                      ) : (
-                        <Text key={`value-${row.name}-${setting.key}`}>{picked?.label ?? setting.value}</Text>
-                      )}
+                      {picker(`${row.name}-${setting.key}`, setting.options, setting.value, command, setting.key)}
                     </Box>
                   )
                 })}
@@ -257,6 +266,12 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
           </Box>
         )
       })}
+      {/* The theme is the whole pane's, not a mod's: under the mods; the band's warning and the
+          footnote stay last. A pick runs `/ak-mods theme`, which stores it for every chat. */}
+      <Box flexDirection="row" alignItems="center" columnGap={1} marginTop={1}>
+        <Text dimColor>{t.theme}</Text>
+        {picker('theme', THEMES.map(one => ({ value: one.name, label: one.label })), theme.name, 'ak-mods', 'theme')}
+      </Box>
       {dropped !== undefined && <Text dimColor>{dropped}</Text>}
       {isMoved && (
         <Box marginTop={1}>

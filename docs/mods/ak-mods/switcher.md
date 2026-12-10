@@ -9,30 +9,36 @@ Requires Claude Code 2.1.309 or later (hooks-module support).
 `/ak-mods` opens the **Mods** pane, or closes it while it is the pane shown. A Mods pane behind
 another tab is brought forward.
 
+`/ak-mods theme <name>` picks the theme of the pane and the band for every chat (see
+[Theme](#theme)); `/ak-mods theme` alone, or with a name no theme has, lists the themes and the
+active one and changes nothing.
+
 ## Pane
 
 One row per mod that declared itself, in the order the band shows them (see [Order](#order)). Its
 head is the title with a triangle after it, `▶` closed and `▼` open, as the desktop app's own cards
 have it, and on the right the standard star, then the on/off switch; the summary follows, in small
-dim type. A switched-on mod that publishes a segment also shows it below, in its band colour and
-with the segment's button, and its detail on a line under it, small and dimmed; the pane draws on
-every surface, so this is where a segment is always visible. A press on the triangle opens the row's
-details, in the summary's small dim type, then the mod's settings, if it has any, and **↑ Up** and
-**↓ Down**, which move the mod one place (the first has no ↑, the last no ↓); one row is open at a
-time, so opening one closes any other and the pane stays short. In a narrow pane the title wraps and
-the star and the switch keep their size. On the desktop app a segment with card rows shows no detail
-there: opened, the row lists the card's rows under the segment, in small type, labels dim in one
-column, each value once, rows of long values such as an id a line apart, above the mod's details. A
-mod that publishes settings shows them in its open row as pickers, below its details and above the
-move buttons, one per setting, its label dim before it, the labels in one column; a pick runs the
-mod's own command, which stores the value. A mod that lists `actions` has a dim **⋯** beside its
-segment's own button in the open row; a press shows the actions as buttons under that row, in place,
-and a second press, running one, or opening, closing or switching the card closes them. The band
-never draws them. The mobile app, which draws no picker yet, shows the
-values as text. There each mod sits on a faint rounded surface of its own; the terminal parts the
-mods by space. While the order differs from the default, **Reset order** follows the mods and puts
-the default back; a move that brings the default back hides it as well. A note on how the switches
-reset and that the order applies to every chat ends the pane, in the details' size and dim.
+dim type (the `compact` theme shows it only in an open row). A switched-on mod that publishes a
+segment also shows it below, in its band colour and with the segment's button, and its detail on a
+line under it, small and dimmed; the pane draws on every surface, so this is where a segment is
+always visible. A press on the triangle opens the row's details, in the summary's small dim type,
+then the mod's settings, if it has any, and **↑ Up** and **↓ Down**, which move the mod one place
+(the first has no ↑, the last no ↓); one row is open at a time, so opening one closes any other and
+the pane stays short. In a narrow pane the title wraps and the star and the switch keep their size.
+On the desktop app a segment with card rows shows no detail there: opened, the row lists the card's
+rows under the segment, in small type, labels dim in one column, each value once, rows of long
+values such as an id a line apart, above the mod's details. A mod that publishes settings shows them
+in its open row as pickers, below its details and above the move buttons, one per setting, its label
+dim before it, the labels in one column; a pick runs the mod's own command, which stores the value.
+A mod that lists `actions` has a dim **⋯** beside its segment's own button in the open row; a press
+shows the actions as buttons under that row, in place, and a second press, running one, or opening,
+closing or switching the card closes them. The band never draws them. The mobile app, which draws no
+picker yet, shows the values as text. There each mod sits on a faint surface of its own, framed as
+the theme draws it; the terminal parts the mods by space. Under the mods, **Theme** picks the theme
+for every chat; a surface without a picker shows the active one as text. While the order differs
+from the default, **Reset order** follows the mods and puts the default back; a move that brings the
+default back hides it as well. A note on how the switches reset and that the order and the theme
+apply to every chat ends the pane, in the details' size and dim.
 
 | Button | Effect |
 | -------- | -------- |
@@ -41,6 +47,7 @@ reset and that the order applies to every chat ends the pane, in the details' si
 | ▶ / ▼ | Shows or hides the mod's details, and on the desktop app its card rows |
 | ↑ Up / ↓ Down | In an open row: moves the mod one place in the order of every chat |
 | Setting picker | In an open row of a mod with settings: picks a value; the mod's own command stores it |
+| Theme picker | Under the mods: picks the theme of the pane and the band for every chat |
 | Reset order | Shown while the order differs from the default: puts AgentKit's default order back |
 
 ## Order
@@ -51,6 +58,23 @@ once, shared by every chat like the standard marks: a new chat starts with it, a
 meanwhile shows it the next time its band or pane redraws. Whoever moves last wins. A mod the order
 does not name, one from outside the default, comes last, sorted by title. A mod that is uninstalled
 keeps its place in the stored order and takes it again once it is back.
+
+## Theme
+
+The theme sets how the pane and the band look: the colours of rings, icons and tone text on the
+desktop app, the cards' frame and fill, the title's weight, when a card shows its summary, and the
+pane's spacing. Mods hand tones, not colours, so a theme changes none of them.
+
+| Theme | Look |
+| -------- | -------- |
+| `standard` | The default: rounded cards on a faint grey surface, bold titles, the summary always shown |
+| `compact` | Square hairline cards without a fill, closer together, medium titles, a softer ring at rest; the summary only in an open row |
+
+The choice is stored at once, shared by every chat like the order: a new chat starts with it, and a
+chat open meanwhile shows it the next time its band or pane redraws. A stored name no theme has
+draws `standard`. On the terminal the tones keep following the terminal's own theme, so a theme
+there changes only the spacing, the title's weight and when the summary shows. Fonts, corner radius,
+border width and shadows are not in a theme: the hooks API draws none of them.
 
 ## Band
 

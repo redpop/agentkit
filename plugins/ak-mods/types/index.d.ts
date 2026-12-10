@@ -142,6 +142,8 @@ declare module 'claude-code' {
        * `hooks/band.ts` defines it. What the pane counts the band's cut with.
        */
       width: number
+      /** Changed on a pick, so a drawing redraws; the stored theme decides. */
+      theme: string
     }
   }
 }

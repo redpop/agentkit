@@ -4,6 +4,7 @@ import type { Engine } from 'claude-code/testing'
 import { runCommand } from './command'
 
 import { texts } from '../hooks/i18n'
+import { STANDARD, THEMES } from '../hooks/theme'
 
 const FOOTER = texts('en').footer
 
@@ -986,4 +987,87 @@ test('settings that are not well formed are left out', { plugins: MODS }, async 
     expect(await ui.find({ key: 'pick-ak-a-work' })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+test('the footer offers the theme picker, and a pick runs /ak-mods theme', { plugins: MODS }, async ($, on) => {
+  engine(on)
+  const ran: string[] = []
+  on('command.run', { command: 'ak-mods' }, (_, e) => {
+    ran.push(`${e.command} ${e.args}`)
+
+    return { text: '' }
+  })
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
+
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const picker = await ui.find({ key: 'pick-theme' })
+    expect(picker).toMatchObject({ type: 'Select', props: { value: 'standard' } })
+    expect((picker?.props.options as { value: string }[]).map(one => one.value)).toEqual(THEMES.map(one => one.name))
+    await ui.select({ key: 'pick-theme', value: 'standard' })
+    await ui.unmount()
+  }
+  expect(ran).toEqual(['ak-mods theme standard', 'ak-mods theme standard'])
+})
+
+test('a surface without a picker shows the active theme as text', { plugins: MODS }, async ($, on) => {
+  engine(on)
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'mobile' })
+  expect(await ui.find({ key: 'pick-theme' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: STANDARD.label })).toBeDefined()
+  await ui.unmount()
+})
+
+// A mod with a live warning, for the shape tests: its card, title, summary and segment.
+const shaped = async ($: Engine, on: On, theme?: string) => {
+  engine(on)
+  if (theme !== undefined) await runCommand($, 'ak-mods', `theme ${theme}`)
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 'the summary', details: 'd' })
+  await callAs($, 'ak-a', 'set', { name: 'ak-a', on: true })
+  await callAs($, 'ak-a', 'segment', { text: 'hot', parts: [{ text: 'hot', tone: 'warn' }] })
+}
+
+const titleOf = async (ui: { findAll: (q: { type: string }) => Promise<{ text: string; props: Record<string, unknown> }[]> }) =>
+  (await ui.findAll({ type: 'Text' })).find(one => one.text === 'Alpha')
+
+test("standard keeps today's card, title and switch", { plugins: MODS }, async ($, on) => {
+  await shaped($, on)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const card = await ui.find({ key: 'mod-ak-a' })
+  expect(card?.props.borderStyle).toBe('round')
+  expect((await titleOf(ui))?.props).toMatchObject({ bold: true })
+  expect((await titleOf(ui))?.props.color).toBeUndefined()
+  expect((await ui.find({ key: 'on-ak-a' }))?.props.variant).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: 'the summary' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('compact draws a single border and shows the summary only on an open card', { plugins: MODS }, async ($, on) => {
+  await shaped($, on, 'compact')
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    if (surface === 'desktop') expect((await ui.find({ key: 'mod-ak-a' }))?.props.borderStyle).toBe('single')
+    expect(await ui.find({ type: 'Text', text: 'the summary' })).toBeUndefined()
+    await ui.press({ key: 'more-ak-a' })
+    expect(await ui.find({ type: 'Text', text: 'the summary' })).toBeDefined()
+    await ui.press({ key: 'more-ak-a' })
+    await ui.unmount()
+  }
+})
+
+test('a theme another chat stored shows at the next draw', { plugins: MODS }, async ($, on) => {
+  engine(on, { theme: 'compact' })
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ key: 'pick-theme' }))?.props.value).toBe('compact')
+  await ui.unmount()
+})
+
+test('an unknown stored theme shows as standard', { plugins: MODS }, async ($, on) => {
+  engine(on, { theme: 'gone' })
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await ui.find({ key: 'pick-theme' }))?.props.value).toBe('standard')
+  await ui.unmount()
 })

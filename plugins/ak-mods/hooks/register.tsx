@@ -7,6 +7,7 @@ import { renderPane } from './pane'
 import { togglePane } from './toggle'
 import { fullOrder, initialOn, isAgentKit, moved, namesOf, pruneKeys, rows, savedOf, upsert } from './switches'
 import { languageFor, learnLanguage, texts } from './i18n'
+import { THEMES, themeOf } from './theme'
 
 // `$` (here `built`) is spelled `built.state.get(REF)` at every call site: the
 // engine refuses a module that hands it to a helper, `read` and `update` included.
@@ -15,6 +16,7 @@ const ON = { plugin: 'ak-mods', key: 'on' } as const
 const STANDARD = { plugin: 'ak-mods', key: 'standard' } as const
 const SEGMENTS = { plugin: 'ak-mods', key: 'segments' } as const
 const ORDER = { plugin: 'ak-mods', key: 'order' } as const
+const THEME = { plugin: 'ak-mods', key: 'theme' } as const
 
 // How many other sessions' switches the store keeps; older ones are dropped at start.
 const KEPT_SESSIONS = 100
@@ -117,11 +119,32 @@ export const register: Register = on => {
     return done
   })
 
-  // The band's width (see `bandWidth`), from the terminal's as the command
-  // runs: a drawing may not write state. The band's `mods` button records it
-  // too. No usable width keeps the last one; with none at all the pane counts
-  // with its own width.
+  // `/ak-mods theme <name>` picks the theme for every chat; without a known name it lists them.
+  // Any other argument toggles the pane.
   on('command.run', { command: 'ak-mods' }, async ($, e) => {
+    const [sub, name] = e.args.trim().split(/\s+/)
+    if (sub === 'theme') {
+      const [lang, stored] = await Promise.all([languageFor($), $.store.get('theme').catch(() => undefined)])
+      const t = texts(lang)
+      // In any case: the list spells the names as labels (`Compact`).
+      const picked = THEMES.find(theme => theme.name === name?.toLowerCase())
+      if (picked === undefined) {
+        return { text: t.themeList(THEMES.map(theme => theme.label).join(', '), themeOf(stored).label) }
+      }
+      // The store decides; the state changes only once the store holds, so this chat redraws with it.
+      try {
+        await $.store.set('theme', picked.name)
+      } catch {
+        return { text: t.themeFailed }
+      }
+      await $.state.set(THEME, picked.name).catch(() => undefined)
+      return { text: t.themeSet(picked.label) }
+    }
+
+    // The band's width (see `bandWidth`), from the terminal's as the command
+    // runs: a drawing may not write state. The band's `mods` button records it
+    // too. No usable width keeps the last one; with none at all the pane counts
+    // with its own width.
     const done = await togglePane($, bandWidth({ terminalColumns: e.presentation.columns }))
 
     const t = texts(await languageFor($))

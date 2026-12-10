@@ -55,7 +55,8 @@ const EN = {
   command: 'Open or close the Mods pane: turn AgentKit mods on or off for this chat',
   opened: 'Opened the Mods pane.',
   closed: 'Closed the Mods pane.',
-  footer: 'Switches reset in a new chat or after /clear. Standard mods start on. The order applies to every chat.',
+  footer:
+    'Switches reset in a new chat or after /clear. Standard mods start on. The order and the theme apply to every chat.',
   on: '● On',
   off: '○ Off',
   toggle: 'mods',
@@ -63,13 +64,18 @@ const EN = {
   down: '↓ Down',
   reset: 'Reset order',
   dropped: (count: number, titles: string) => `${count} ${count === 1 ? 'mod does' : 'mods do'} not fit the band: ${titles}`,
+  theme: 'Theme',
+  themeSet: (title: string) => `Theme set to ${title}.`,
+  themeList: (titles: string, active: string) => `Themes: ${titles}. Active: ${active}.`,
+  themeFailed: 'The theme could not be saved.',
 }
 
 const DE: typeof EN = {
   command: 'Mods-Fenster öffnen oder schließen: AgentKit-Mods für diesen Chat ein- oder ausschalten',
   opened: 'Mods-Fenster geöffnet.',
   closed: 'Mods-Fenster geschlossen.',
-  footer: 'Die Schalter gelten pro Chat: ein neuer Chat oder /clear setzt sie zurück. Standard-Mods starten eingeschaltet. Die Reihenfolge gilt für alle Chats.',
+  footer:
+    'Die Schalter gelten pro Chat: ein neuer Chat oder /clear setzt sie zurück. Standard-Mods starten eingeschaltet. Reihenfolge und Theme gelten für alle Chats.',
   on: '● An',
   off: '○ Aus',
   toggle: 'Mods',
@@ -77,6 +83,10 @@ const DE: typeof EN = {
   down: '↓ Nach unten',
   reset: 'Reihenfolge zurücksetzen',
   dropped: (count: number, titles: string) => `${count} ${count === 1 ? 'Mod passt' : 'Mods passen'} nicht ins Band: ${titles}`,
+  theme: 'Theme',
+  themeSet: (title: string) => `Theme auf ${title} gesetzt.`,
+  themeList: (titles: string, active: string) => `Themes: ${titles}. Aktiv: ${active}.`,
+  themeFailed: 'Das Theme konnte nicht gespeichert werden.',
 }
 
 /** The texts of ak-mods in a language. */

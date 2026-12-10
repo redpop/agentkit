@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On, Register } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 import { runCommand } from './command'
+import { STANDARD, themeOf } from '../hooks/theme'
 
 const BAND = {
   plugin: 'ak-mods',
@@ -1001,4 +1002,16 @@ test('a segment never shrinks: its text does not wrap inside a row it only just 
     expect(await ui.find({ key: 'segment-ak-b' })).toMatchObject({ props: { flexShrink: 0 } })
     await ui.unmount()
   }
+})
+
+test('the band draws in the picked preset', { plugins: [consumer('ak-a')] }, async ($, on) => {
+  engine(on)
+  await runCommand($, 'ak-mods', 'theme compact')
+  await publish($, 'ak-a', 'Alpha', { text: '9%', rich: [{ text: '9%', ring: 9 }] })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const sources = (await ui.findAll({ type: 'Svg' })).map(one => String(one.props.source))
+  // A ring at rest takes the preset's primary, which differs from standard's.
+  expect(themeOf('compact').rings.ok.light).not.toBe(STANDARD.rings.ok.light)
+  expect(sources.some(source => source.includes(`.f{stroke:${themeOf('compact').rings.ok.light}}`))).toBe(true)
+  await ui.unmount()
 })
