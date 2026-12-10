@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.78.4] - 2026-12-10
+
+### 🐛 Fixed
+
+- `ak-todo` — Claude names an entry to you by the number the pane shows (`T1`, `N1`), not by its
+  id. It spoke of "todo 92" while the pane and the `/todo` commands know only `T1`.
+
 ## [1.78.3] - 2026-12-10
 
 ### 🐛 Fixed
