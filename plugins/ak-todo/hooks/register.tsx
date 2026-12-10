@@ -33,7 +33,7 @@ const CLAUDE_COLOUR = { desktop: '#d97757', other: 'claude' } as const
 // The change lines kept for Claude between two prompts.
 const MAX_PENDING = 20
 // The card surface of ak-mods' `standard` theme: what the pane draws its cards with when ak-mods
-// cannot name the picked theme's (it is not loaded, or older than themes).
+// cannot name the picked theme's (it is not loaded, or older than 1.78.0).
 const STANDARD_CARD = { border: 'rgba(127,127,127,0.22)', fill: 'rgba(127,127,127,0.06)' } as const
 
 // Function declarations, not arrows: past an import the hooks loader follows `$` only into those.

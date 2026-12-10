@@ -9,9 +9,9 @@ Requires Claude Code 2.1.309 or later (hooks-module support).
 `/ak-mods` opens the **Mods** pane, or closes it while it is the pane shown. A Mods pane behind
 another tab is brought forward.
 
-`/ak-mods theme <name>` picks the theme of the pane and the band for every chat (see
-[Theme](#theme)); `/ak-mods theme` alone, or with a name no theme has, lists the themes and the
-active one and changes nothing.
+`/ak-mods theme <name>` picks the theme of the pane, the band and the colours mods draw themselves,
+for every chat (see [Theme](#theme)); `/ak-mods theme` alone, or with a name no theme has, lists
+the themes and the active one and changes nothing.
 
 ## Pane
 
@@ -47,7 +47,7 @@ apply to every chat ends the pane, in the details' size and dim.
 | ▶ / ▼ | Shows or hides the mod's details, and on the desktop app its card rows |
 | ↑ Up / ↓ Down | In an open row: moves the mod one place in the order of every chat |
 | Setting picker | In an open row of a mod with settings: picks a value; the mod's own command stores it |
-| Theme picker | Under the mods: picks the theme of the pane and the band for every chat |
+| Theme picker | Under the mods: picks the theme of the pane, the band and what mods draw themselves, for every chat |
 | Reset order | Shown while the order differs from the default: puts AgentKit's default order back |
 
 ## Order
@@ -66,7 +66,8 @@ desktop app, the cards' frame and fill, the title's weight, when a card shows it
 pane's spacing. Mods hand tones, not colours, so a theme changes none of them. A mod that draws
 colours of its own reads the picked theme's with `$.mods.theme()` (see
 [Writing an AgentKit mod](../writing-a-mod.md)): the own bands of `ak-ci`, `ak-pause`, `ak-usage`
-and `ak-keepwarm` take its tone text, the cards of the `ak-todo` pane its frame and fill.
+and `ak-keepwarm` take its tone text, the cards of the `ak-todo` pane its border colour and fill
+(their corners and spacing stay).
 
 | Theme | Look |
 | -------- | -------- |

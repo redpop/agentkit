@@ -16,7 +16,7 @@ import { cachedShare, requestCost, rewriteCost, totalInput, type Usage } from '.
 const NAME = 'ak-keepwarm'
 
 // The desktop text colours of ak-mods' `standard` theme: what the mod's own band draws a tone with
-// when ak-mods cannot name the picked theme's (it is not loaded, or older than themes).
+// when ak-mods cannot name the picked theme's (it is not loaded, or older than 1.78.0).
 const STANDARD_TONES = { warn: '#cd8f2d', alert: '#db4c46', info: '#4889cd' } as const
 
 // The desktop text colours of the theme picked in ak-mods, else standard's (fail-open). The call

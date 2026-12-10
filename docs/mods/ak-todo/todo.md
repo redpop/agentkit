@@ -43,8 +43,9 @@ opens only when you ask again, for the rest of the conversation.
   prompt box, after what is already there. Nothing is sent until you press Enter.
 - At the top: a switch for **Task** or **Note**, **From selection**, and a field to add an entry;
   where the pane is narrow, **From selection** moves to a line of its own.
-- On the desktop app the field and an open row sit on cards in the frame and fill of the theme
-  picked in `ak-mods` (`/ak-mods theme <name>`), as the Mods pane's do; without `ak-mods`, in `standard`'s.
+- On the desktop app the field and an open row sit on rounded cards whose border colour and fill
+  follow the theme picked in `ak-mods` (`/ak-mods theme <name>`), `standard`'s without `ak-mods`.
+  Their corners and spacing stay as they are under every theme.
 - The trash, when it holds entries: **Restore** per entry and **Empty trash**. **Delete** on an
   entry asks nothing, since the entry only moves to the trash. **Empty trash** asks once
   (`Delete 3 entries for good?`), since that cannot be undone.
