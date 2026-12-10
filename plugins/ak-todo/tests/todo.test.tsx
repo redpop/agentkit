@@ -516,6 +516,23 @@ test('the trash restores and empties', OWNED, async ($, on) => {
   await ui.unmount()
 })
 
+test('a trash emptied by restoring its last entry asks again next time', OWNED, async ($, on) => {
+  const { stored } = engine(on, { 'list:S1': listOf(['task', 'a'], ['task', 'b']) })
+  await start($)
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'open-1' })
+  await ui.press({ key: 'rm-1' })
+  await ui.press({ key: 'fold-trash' })
+  await ui.press({ key: 'empty-trash' })
+  await ui.press({ key: 'restore-1' })
+  await ui.press({ key: 'open-2' })
+  await ui.press({ key: 'rm-2' })
+  expect(await ui.find({ key: 'empty-trash-confirm' })).toBeUndefined()
+  expect(await ui.find({ key: 'empty-trash' })).toBeDefined()
+  expect((stored['list:S1'] as TodoList).trash.length).toBe(1)
+  await ui.unmount()
+})
+
 test('the segment stays one line for an entry stored before cleaning', OWNED, async ($, on) => {
   const list = listOf(['task', 'x'])
   list.entries[0] = { ...list.entries[0]!, text: 'two\nlines' }

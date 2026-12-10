@@ -103,6 +103,9 @@ async function mutate($: EngineInterface, change: (list: TodoList, now: number) 
   const note = applied.note
   if (note !== undefined) await updateState($, PENDING, value => [...(value ?? []), note].slice(-MAX_PENDING))
   if (!(await saveList($, id, applied.list))) await $.ui.toast(texts(await languageFor($)).storeFull)
+  // A trash that became empty, by emptying or by restoring its last entry, takes its pending
+  // question with it: the next trash asks again.
+  if (applied.list.trash.length === 0 && (await viewOf($)).isConfirmingEmpty === true) await setView($, { isConfirmingEmpty: undefined })
   $.ui.invalidate('ui.render')
   if (out.wasEmpty && applied.list.entries.length > 0) await openPane($, false)
 
@@ -660,7 +663,7 @@ export const register: Register = on => {
                 {view.isConfirmingEmpty === true ? (
                   <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} rowGap={1} marginTop="xs">
                     <Text>{t.confirmEmpty(list.trash.length)}</Text>
-                    <Button key="empty-trash-confirm" label={t.deleteForGood} variant="primary" onPress={() => void clearTrash($).then(() => setView($, { isConfirmingEmpty: undefined })).then(republish)} />
+                    <Button key="empty-trash-confirm" label={t.deleteForGood} variant="primary" onPress={() => void clearTrash($).then(republish)} />
                     <Button key="empty-trash-cancel" label={t.cancel} plain onPress={() => void setView($, { isConfirmingEmpty: undefined })} />
                   </Box>
                 ) : (
