@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.78.1] - 2026-12-10
+
+### 🐛 Fixed
+
+- `ak-mods` — a pick in the Mods pane's theme picker is stored again on the desktop app. Before,
+  it never reached the store, and the picker fell back to the active theme after a few seconds.
+- `ak-mods` — the note under the theme picker says first that the theme and the order apply to
+  every chat, so it no longer reads as if the theme reset per chat like the switches.
+
 ## [1.78.0] - 2026-12-10
 
 ### ✨ Added
