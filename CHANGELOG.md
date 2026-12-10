@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.77.0] - 2026-12-10
+
+### ✨ Added
+
+- `ak-mods` — a theme for the Mods pane and the band, picked once for every chat: **Theme** under
+  the mods in the pane, or `/ak-mods theme <name>` (`/ak-mods theme` alone lists them). `standard`
+  is the look so far; `compact` draws square hairline cards without a fill, closer together, with
+  medium titles and a softer ring at rest, and shows a mod's summary only in its open row. A chat
+  that is open shows a new pick the next time its band or pane redraws.
+
 ## [1.76.1] - 2026-12-10
 
 ### 🐛 Fixed
