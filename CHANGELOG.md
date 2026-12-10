@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.78.2] - 2026-12-10
+
+### 🐛 Fixed
+
+- `ak-mods` — `compact` looks different on the desktop app now. The app rounds every border it
+  draws, so compact's square hairline cards came out like standard's. Compact draws no cards there
+  and a hairline between the mods instead, with the content flush against it.
+- `ak-ci` — a running pipeline's time and estimate read `0:25 / ~1 min` on the desktop app and stay
+  together: in a narrow Mods pane they move to the next line as one, never `min` alone.
+
 ## [1.78.1] - 2026-12-10
 
 ### 🐛 Fixed
