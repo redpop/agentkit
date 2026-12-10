@@ -32,8 +32,23 @@ const FIELD_ROWS = 3
 const CLAUDE_COLOUR = { desktop: '#d97757', other: 'claude' } as const
 // The change lines kept for Claude between two prompts.
 const MAX_PENDING = 20
+// The card surface of ak-mods' `standard` theme: what the pane draws its cards with when ak-mods
+// cannot name the picked theme's (it is not loaded, or older than themes).
+const STANDARD_CARD = { border: 'rgba(127,127,127,0.22)', fill: 'rgba(127,127,127,0.06)' } as const
 
 // Function declarations, not arrows: past an import the hooks loader follows `$` only into those.
+
+/**
+ * The card surface of the theme picked in ak-mods, else standard's (fail-open). The call reads
+ * ak-mods' theme, so the pane redraws when the theme changes.
+ */
+async function cardColours($: EngineInterface): Promise<{ border: string; fill: string }> {
+  try {
+    return (await $.mods.theme!()).card
+  } catch {
+    return STANDARD_CARD
+  }
+}
 
 /** The list as the session holds it; empty when none is held or it has a bad shape. */
 async function listOf($: EngineInterface): Promise<TodoList> {
@@ -474,10 +489,12 @@ export const register: Register = on => {
     const later = tasks.filter(n => n.entry.status !== 'done' && n.entry.isDeferred === true)
 
     // As the Mods pane groups a mod: on a surface that draws pictures a faint surface of its own,
-    // rounded and edged by a hairline; the terminal parts by space.
+    // rounded and edged by a hairline, in the card colours of the theme picked in ak-mods; the
+    // terminal parts by space.
+    const colours = isTerminal ? STANDARD_CARD : await cardColours($)
     const card = isTerminal
       ? { marginBottom: 1 }
-      : { marginBottom: 1, paddingX: 1, paddingY: 1, borderStyle: 'round', borderColor: 'rgba(127,127,127,0.22)', backgroundColor: 'rgba(127,127,127,0.06)' }
+      : { marginBottom: 1, paddingX: 1, paddingY: 1, borderStyle: 'round', borderColor: colours.border, backgroundColor: colours.fill }
 
     // One entry. Closed it is one quiet line: the check for a task, the text with a Claude mark
     // at its end, the number the commands take, and the triangle that opens it. Open (one row at a time, as the

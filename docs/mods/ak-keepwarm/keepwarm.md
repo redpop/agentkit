@@ -70,7 +70,8 @@ surface. The context size is not shown: the [Usage](../ak-usage/usage.md) mod sh
 
 Without `ak-mods` (or when it refuses the mod, or a publish fails for good), the mod draws its own
 band instead, never both. That band shows the same states (`◐ cache cools in 4m`,
-`○ cache cold 12m`), the context size and the rewrite estimate, with the same button.
+`○ cache cold 12m`), the context size and the rewrite estimate, with the same button. On the
+desktop app its tones take the colours of the theme picked in `ak-mods`, `standard`'s without it.
 
 The mod's texts follow Claude Code's `language` setting, else `LC_ALL`, `LC_MESSAGES` or `LANG`:
 German or English. In German times read on a 24-hour clock and the segment says `◆ warm gehalten`;

@@ -472,3 +472,64 @@ test('a break length another session set reaches the details at the next redraw'
   // Unchanged since: no declare again.
   expect((await declared()).length).toBe(count)
 })
+
+// An ak-mods that refuses the mod but names its picked theme: the mod then draws its own band, in
+// that theme's colours. The colours are none of a preset's, so only a read of the theme draws them.
+const refusing: Register = on => {
+  on('engine.create', async ($, e, next) => ({
+    ...(await next(e)),
+    mods: {
+      declare: async () => false,
+      isOn: async () => true,
+      set: async () => {},
+      setStandard: async () => {},
+      move: async () => {},
+      resetOrder: async () => {},
+      isOrderMoved: async () => false,
+      list: async () => [],
+      segment: async () => {},
+      theme: async () => ({
+        name: 'picked',
+        rings: {
+          ok: { light: '#000001', dark: '#000002' },
+          warn: { light: '#000003', dark: '#000004' },
+          alert: { light: '#000005', dark: '#000006' },
+          info: { light: '#000007', dark: '#000008' },
+          dim: { light: '#000009', dark: '#00000a' },
+          track: { light: '#00000b', dark: '#00000c' },
+        },
+        text: { warn: '#a00001', alert: '#a00002', info: '#a00003' },
+        card: { border: '#a00004', fill: '#a00005' },
+      }),
+    },
+  }))
+}
+
+const OWN_BAND = {
+  plugin: 'ak-pause',
+  component: 'AbovePrompt',
+  surface: 'desktop',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 3, bodyColumns: 80, scroll: { offset: 0, bodyRows: 3 }, view: {} },
+} as const
+
+// A block past its hour: its time draws in the warn tone.
+const lateBlock = async ($: Engine, on: On) => {
+  const { clock } = engine(on, { block: running(64) })
+  await start($)
+  await submit($)
+  await clock.advance(MIN)
+  const ui = await $.ui.mount(OWN_BAND)
+  // The innermost run: the line around it carries no tone.
+  const time = (await ui.findAll({ type: 'Text' })).filter(one => one.text?.includes('am Stück')).at(-1)
+  await ui.unmount()
+
+  return time
+}
+
+test('the own band draws a tone on the desktop app in the theme ak-mods names', { plugins: [{ name: 'ak-mods', tier: 'user', register: refusing }] }, async ($, on) => {
+  expect(await lateBlock($, on)).toMatchObject({ props: { color: '#a00001' } })
+})
+
+test('without ak-mods the own band draws a tone on the desktop app in the standard theme', async ($, on) => {
+  expect(await lateBlock($, on)).toMatchObject({ props: { color: '#cd8f2d' } })
+})

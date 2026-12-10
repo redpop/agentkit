@@ -268,7 +268,7 @@ test('switched off it publishes nothing; switched on again it publishes', OWNED,
   expect(segments(toasts).at(-1)?.detail).toBe('ctx 67% · 5h 42%')
 })
 
-test('the own band paints a warning on the desktop app in a fixed colour, the theme key on the terminal', async ($, on) => {
+test('without ak-mods the own band paints a warning on the desktop app in the standard theme, the theme key on the terminal', async ($, on) => {
   const { set } = engine(on)
   await start($)
   set(figures(134400, 81))
@@ -280,4 +280,48 @@ test('the own band paints a warning on the desktop app in a fixed colour, the th
     expect(part).toMatchObject({ props: { color } })
     await ui.unmount()
   }
+})
+
+// An ak-mods that refuses the mod but names its picked theme: the mod then draws its own band, in
+// that theme's colours. The colours are none of a preset's, so only a read of the theme draws them.
+const refusing: Register = on => {
+  on('engine.create', async ($, e, next) => ({
+    ...(await next(e)),
+    mods: {
+      declare: async () => false,
+      isOn: async () => true,
+      set: async () => {},
+      setStandard: async () => {},
+      move: async () => {},
+      resetOrder: async () => {},
+      isOrderMoved: async () => false,
+      list: async () => [],
+      segment: async () => {},
+      theme: async () => ({
+        name: 'picked',
+        rings: {
+          ok: { light: '#000001', dark: '#000002' },
+          warn: { light: '#000003', dark: '#000004' },
+          alert: { light: '#000005', dark: '#000006' },
+          info: { light: '#000007', dark: '#000008' },
+          dim: { light: '#000009', dark: '#00000a' },
+          track: { light: '#00000b', dark: '#00000c' },
+        },
+        text: { warn: '#a00001', alert: '#a00002', info: '#a00003' },
+        card: { border: '#a00004', fill: '#a00005' },
+      }),
+    },
+  }))
+}
+
+test('the own band paints a warning on the desktop app in the theme ak-mods names', { plugins: [{ name: 'ak-mods', tier: 'user', register: refusing }] }, async ($, on) => {
+  const { set } = engine(on)
+  await start($)
+  set(figures(134400, 81))
+  await turn($)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const part = (await ui.findAll({ type: 'Text' })).find(one => one.text === ' 81%')
+  expect(part).toMatchObject({ props: { color: '#a00001' } })
+  await ui.unmount()
 })

@@ -14,6 +14,20 @@ import { languageFor, learnLanguage, texts, type Lang } from './i18n'
 import { cachedShare, requestCost, rewriteCost, totalInput, type Usage } from './pricing'
 
 const NAME = 'ak-keepwarm'
+
+// The desktop text colours of ak-mods' `standard` theme: what the mod's own band draws a tone with
+// when ak-mods cannot name the picked theme's (it is not loaded, or older than themes).
+const STANDARD_TONES = { warn: '#cd8f2d', alert: '#db4c46', info: '#4889cd' } as const
+
+// The desktop text colours of the theme picked in ak-mods, else standard's (fail-open). The call
+// reads ak-mods' theme, so a drawing that makes it redraws when the theme changes.
+async function desktopTones($: EngineInterface): Promise<{ warn: string; alert: string; info: string }> {
+  try {
+    return (await $.mods.theme!()).text
+  } catch {
+    return STANDARD_TONES
+  }
+}
 const MIN = 60000
 const HOUR = 60 * MIN
 const TICK_EVERY = 30000
@@ -695,8 +709,10 @@ export const register: Register = on => {
     if (e.props?.hasSurvey) return below
 
     const { Box, Text, Button } = $.ui.resolve(e)
-    // The desktop app paints no theme key on text: there the colours are fixed, as ak-mods has them.
+    // The desktop app paints no theme key on text: there a tone takes the colour of the theme
+    // picked in ak-mods.
     const isDesktop = e.surface === 'desktop'
+    const desktop = isDesktop ? await desktopTones($) : STANDARD_TONES
     const left = msLeft() ?? 0
     const press = async () => {
       now = await $.clock.now()
@@ -708,11 +724,11 @@ export const register: Register = on => {
     }
     const status =
       state === 'kept' ? (
-        <Text color={isDesktop ? '#4889cd' : 'suggestion'}>{`◆ ${T().keptWarm}`}</Text>
+        <Text color={isDesktop ? desktop.info : 'suggestion'}>{`◆ ${T().keptWarm}`}</Text>
       ) : state === 'warm' ? (
         <Text>{T().ownWarm(minutes(left))}</Text>
       ) : state === 'cooling' ? (
-        <Text color={isDesktop ? '#cd8f2d' : 'warning'} bold>
+        <Text color={isDesktop ? desktop.warn : 'warning'} bold>
           {T().ownCools(minutes(left))}
         </Text>
       ) : (
