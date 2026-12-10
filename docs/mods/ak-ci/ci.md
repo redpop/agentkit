@@ -57,11 +57,12 @@ Its first word is the change: `!12` for a merge request, `#12` for a pull reques
 | `!12 ⏸ deploy` | Held at the manual job or the check `deploy`, in the warning colour |
 | `!12 canceled` (dim) | Canceled or skipped |
 
-On the desktop app a running pipeline draws a ring filled to its finished jobs, `◔ 4/7 3:12 of
-~5 min`, and a green one reads `✓ Pipeline 4:51` (GitLab) or `✓ Checks 4:51` (GitHub). The time
-runs on between fetches. A finished job is one that succeeded, failed, was canceled or skipped,
-and on GitLab a manual job the pipeline may pass by; a bridge to a downstream pipeline counts as
-one job. On GitHub a job is a check run or a commit status.
+On the desktop app a running pipeline draws a ring filled to its finished jobs, `◔ 4/7 3:12 / ~5
+min`, and a green one reads `✓ Pipeline 4:51` (GitLab) or `✓ Checks 4:51` (GitHub). The time and the
+estimate never part: in a narrow pane they move to a line of their own together. The time runs on
+between fetches. A finished job is one that succeeded, failed, was canceled or skipped, and on
+GitLab a manual job the pipeline may pass by; a bridge to a downstream pipeline counts as one job.
+On GitHub a job is a check run or a commit status.
 
 When the band is short of room, the segment turns compact: `!12 4/7`, `!12 ✗`, `!12 ✓`. Its
 priority is 6.
@@ -114,7 +115,7 @@ instead, never both. On the desktop app its tones take the colours of the theme 
 
 The mod's texts follow Claude Code's `language` setting, else `LC_ALL`, `LC_MESSAGES` or `LANG`:
 German or English. In German the buttons read **öffnen**, **Fehler holen** and **Link kopieren**,
-the segment `!12 keine Pipeline`, `#12 keine Checks`, `!12 abgebrochen` and `3:12 von ~5 min`, and
+the segment `!12 keine Pipeline`, `#12 keine Checks` and `!12 abgebrochen`, and
 the card calls its stages `Stages` on GitLab and `Workflows` on GitHub.
 
 ## Commands

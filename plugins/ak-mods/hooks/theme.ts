@@ -14,8 +14,12 @@ export type ModsTheme = ModsThemeColours & {
    * is cells; a step (`'sm'`) is sized by each surface, finer than a cell on the desktop.
    */
   density: { cardPaddingX: Space; cardPaddingY: Space; cardGap: Space; terminalGap: Space }
-  /** The card's Ink border style on the desktop (`round`, `single`), none when unset. */
-  shape: { border?: string }
+  /**
+   * How a surface that draws pictures parts the mods: each on a `card`, a faint surface edged by a
+   * hairline, or a `rule`, a hairline between them and nothing else. The desktop app rounds every
+   * border it draws, so a rule is the one plain edge it has. The terminal parts them by space.
+   */
+  frame: 'card' | 'rule'
   /** The title's weight. */
   title: { bold?: true; weight?: 'medium' | 'semibold' | 'bold' }
   /** When a card shows its summary under the title: always, or only while it is open. */
@@ -40,14 +44,14 @@ export const STANDARD: ModsTheme = {
   // A translucent grey reads on a light and a dark theme alike.
   card: { border: 'rgba(127,127,127,0.22)', fill: 'rgba(127,127,127,0.06)' },
   density: { cardPaddingX: 1, cardPaddingY: 1, cardGap: 1, terminalGap: 2 },
-  shape: { border: 'round' },
+  frame: 'card',
   title: { bold: true },
   summary: 'always',
 }
 
 /**
- * Plainer and tighter: the card keeps its hairline and drops its fill, sits closer to the next, and
- * a ring at rest draws in a softer ink. The tones keep standard's colours: what they mean stays.
+ * Plainer and tighter: no card, a hairline between the mods instead, less space around them, and a
+ * ring at rest draws in a softer ink. The tones keep standard's colours: what they mean stays.
  */
 export const COMPACT: ModsTheme = {
   name: 'compact',
@@ -60,8 +64,8 @@ export const COMPACT: ModsTheme = {
   text: STANDARD.text,
   card: { border: 'rgba(127,127,127,0.16)', fill: 'rgba(127,127,127,0)' },
   density: { cardPaddingX: 1, cardPaddingY: 'sm', cardGap: 'sm', terminalGap: 1 },
-  // Square corners and a lighter title read plainer; the summary waits until a card is opened.
-  shape: { border: 'single' },
+  // A rule between the mods and a lighter title read plainer; the summary waits until a card is opened.
+  frame: 'rule',
   title: { weight: 'medium' },
   summary: 'open',
 }

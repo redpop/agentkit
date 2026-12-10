@@ -75,7 +75,6 @@ const EN = {
   errors: 'Get errors',
   noChecks: { gitlab: 'no pipeline', github: 'no checks' } as Record<ProviderName, string>,
   canceled: 'canceled',
-  of: (estimate: string) => `of ~${estimate} min`,
   checks: CHECKS,
   card: {
     change: 'Change',
@@ -134,7 +133,6 @@ const DE: typeof EN = {
   errors: 'Fehler holen',
   noChecks: { gitlab: 'keine Pipeline', github: 'keine Checks' },
   canceled: 'abgebrochen',
-  of: (estimate: string) => `von ~${estimate} min`,
   checks: CHECKS,
   card: {
     change: 'Änderung',

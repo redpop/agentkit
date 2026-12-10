@@ -95,7 +95,9 @@ export function segmentFor(status: Status, nowMs: number, lang: Lang): Segment |
     const count: Part = { text: jobs, tone: 'info' }
     // Without a known start there is no time so far: only the estimate stays.
     const plain = minutes === undefined ? time : `${time}${time === '' ? '~' : '/~'}${minutes}m`
-    const rich = minutes === undefined ? time : `${time} ${t.of(minutes)}`.trimStart()
+    // Joined by no-break spaces: a narrow pane moves the whole time to the next line, never `min` alone.
+    const estimate = minutes === undefined ? '' : `~${minutes}\u00a0min`
+    const rich = [time, estimate].filter(part => part !== '').join('\u00a0/\u00a0')
 
     return drawn(
       [lead, count, ...(plain === '' ? [] : [{ text: ` ${plain}`, tone: 'dim' as const }])],

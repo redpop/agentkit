@@ -37,8 +37,8 @@ picker yet, shows the values as text. There each mod sits on a faint surface of 
 the theme draws it; the terminal parts the mods by space. Under the mods, **Theme** picks the theme
 for every chat; a surface without a picker shows the active one as text. While the order differs
 from the default, **Reset order** follows the mods and puts the default back; a move that brings the
-default back hides it as well. A note on how the switches reset and that the order and the theme
-apply to every chat ends the pane, in the details' size and dim.
+default back hides it as well. A note that the theme and the order apply to every chat, and how the
+switches of this chat reset, ends the pane, in the details' size and dim.
 
 | Button | Effect |
 | -------- | -------- |
@@ -72,13 +72,14 @@ and `ak-keepwarm` take its tone text, the cards of the `ak-todo` pane its border
 | Theme | Look |
 | -------- | -------- |
 | `standard` | The default: rounded cards on a faint grey surface, bold titles, the summary always shown |
-| `compact` | Square hairline cards without a fill, closer together, medium titles, a softer ring at rest; the summary only in an open row |
+| `compact` | No cards: a hairline between the mods on the desktop app, less space, medium titles, a softer ring at rest; the summary only in an open row |
 
 The choice is stored at once, shared by every chat like the order: a new chat starts with it, and a
 chat open meanwhile shows it the next time its band or pane redraws. A stored name no theme has
 draws `standard`. On the terminal the tones keep following the terminal's own theme, so a theme
 there changes only the spacing, the title's weight and when the summary shows. Fonts, corner radius,
-border width and shadows are not in a theme: the hooks API draws none of them.
+border width and shadows are not in a theme: the hooks API draws none of them, and the desktop app
+rounds every border it draws, so `compact` parts the mods by a rule instead of square cards.
 
 ## Band
 
