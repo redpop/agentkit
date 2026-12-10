@@ -9,8 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixed
 
-- `ak-mods` — every rule between the mods under `compact` draws equally thin. A rule that landed
-  between two device pixels drew two pixels wide and soft; it now snaps to whole pixels.
+- `ak-mods` — the rule between the mods under `compact` draws with `crispEdges`, so its edges stay
+  sharp inside the picture. On a display without Retina a rule can still look thicker than the
+  others: the desktop app places the picture, and where it lands between two screen pixels the app
+  spreads it over both. A mod cannot set that position.
 
 ## [1.78.2] - 2026-12-10
 
