@@ -119,11 +119,8 @@ export const register: Register = on => {
     return done
   })
 
-  // The band's width (see `bandWidth`), from the terminal's as the command
-  // runs: a drawing may not write state. The band's `mods` button records it
-  // too. No usable width keeps the last one; with none at all the pane counts
-  // with its own width.
   // `/ak-mods theme <name>` picks the theme for every chat; without a known name it lists them.
+  // Any other argument toggles the pane.
   on('command.run', { command: 'ak-mods' }, async ($, e) => {
     const [sub, name] = e.args.trim().split(/\s+/)
     if (sub === 'theme') {
@@ -144,6 +141,10 @@ export const register: Register = on => {
       return { text: t.themeSet(picked.label) }
     }
 
+    // The band's width (see `bandWidth`), from the terminal's as the command
+    // runs: a drawing may not write state. The band's `mods` button records it
+    // too. No usable width keeps the last one; with none at all the pane counts
+    // with its own width.
     const done = await togglePane($, bandWidth({ terminalColumns: e.presentation.columns }))
 
     const t = texts(await languageFor($))

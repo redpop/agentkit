@@ -56,7 +56,7 @@ const EN = {
   opened: 'Opened the Mods pane.',
   closed: 'Closed the Mods pane.',
   footer:
-    'Switches reset in a new chat or after /clear. Standard mods start on. The order applies to every chat. The theme applies to every chat.',
+    'Switches reset in a new chat or after /clear. Standard mods start on. The order and the theme apply to every chat.',
   on: '● On',
   off: '○ Off',
   toggle: 'mods',
@@ -75,7 +75,7 @@ const DE: typeof EN = {
   opened: 'Mods-Fenster geöffnet.',
   closed: 'Mods-Fenster geschlossen.',
   footer:
-    'Die Schalter gelten pro Chat: ein neuer Chat oder /clear setzt sie zurück. Standard-Mods starten eingeschaltet. Die Reihenfolge gilt für alle Chats. Das Theme gilt für alle Chats.',
+    'Die Schalter gelten pro Chat: ein neuer Chat oder /clear setzt sie zurück. Standard-Mods starten eingeschaltet. Reihenfolge und Theme gelten für alle Chats.',
   on: '● An',
   off: '○ Aus',
   toggle: 'Mods',
