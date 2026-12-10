@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.76.1] - 2026-12-10
+
+### 🐛 Fixed
+
+- `ak-todo` — restoring the trash's last entry while **Empty trash** waited for its confirmation
+  no longer leaves the question open: the next trash shows **Empty trash** again instead of
+  **Delete for good** at once.
+
 ## [1.76.0] - 2026-12-10
 
 ### ✨ Added
