@@ -60,6 +60,9 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
   const t = texts(await languageFor($))
   const theme = themeOf(themeName)
   const themeTitle = (name: string) => t.themeTitles[name] ?? name
+  // A raw title colour would miss the terminal's light or dark: there the title keeps the text colour.
+  const { color: _, ...titleLook } = theme.title
+  const titleProps = e.surface === 'desktop' ? theme.title : titleLook
   const dropped = warning(hidden, new Map(list.map(row => [row.name, row.title])), t)
   // Each row's current segment too, in its band colour: the pane draws on every
   // surface, the band only on the terminal and the desktop app.
@@ -95,8 +98,8 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
                 marginBottom: theme.density.cardGap,
                 paddingX: theme.density.cardPaddingX,
                 paddingY: theme.density.cardPaddingY,
-                borderStyle: 'round',
-                borderColor: theme.card.border,
+                ...(theme.shape.border !== undefined ? { borderStyle: theme.shape.border, borderColor: theme.card.border } : {}),
+                ...(theme.shape.hover !== undefined ? { hover: { borderColor: theme.shape.hover } } : {}),
                 backgroundColor: theme.card.fill,
               }
 
@@ -105,7 +108,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
             <Box flexDirection="row" alignItems="center" columnGap={2}>
               <Box flexDirection="row" alignItems="center" columnGap={1} flexGrow={1} flexShrink={1}>
                 <Box flexShrink={1}>
-                  <Text bold>{row.title}</Text>
+                  <Text {...titleProps}>{row.title}</Text>
                 </Box>
                 <Button
                   key={`more-${row.name}`}
@@ -134,17 +137,20 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
                 <Button
                   key={`on-${row.name}`}
                   label={row.isOn ? t.on : t.off}
+                  variant={theme.switch}
                   onPress={() => $.mods.set({ name: row.name, on: !row.isOn })}
                 />
               </Box>
             </Box>
             {/* Small under the title: the size of the open card's note, which then differs by place. A
                 step of air above it, so a long line does not run up against the switch. */}
-            <Box marginTop="xs">
-              <Text size="caption" dimColor>
-                {row.summary}
-              </Text>
-            </Box>
+            {(theme.summary === 'always' || isOpen) && (
+              <Box marginTop="xs">
+                <Text size="caption" dimColor>
+                  {row.summary}
+                </Text>
+              </Box>
+            )}
             {one !== undefined && (
               // The segment takes the room and wraps as a line; the button keeps its size at the end.
               <Box flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1} marginTop={1}>

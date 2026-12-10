@@ -29,6 +29,19 @@ export type ModsTheme = {
    * is cells; a step (`'sm'`) is sized by each surface, finer than a cell on the desktop.
    */
   density: { cardPaddingX: Space; cardPaddingY: Space; cardGap: Space; terminalGap: Space }
+  /** The card's Ink border style on the desktop, none when unset; `hover` its border colour under the pointer. */
+  shape: { border?: string; hover?: string }
+  /** The title's look; `color` draws on the desktop only, where a raw colour cannot miss light or dark. */
+  title: { bold?: true; size?: 'body' | 'heading'; weight?: 'medium' | 'semibold' | 'bold'; color?: string }
+  /** The on/off switch's Button variant; unset is the neutral Button. */
+  switch?: 'primary'
+  /** When a card shows its summary under the title: always, or only while it is open. */
+  summary: 'always' | 'open'
+  /**
+   * The desktop draws these tones' runs on a tint of their own, in the band and the pane; the
+   * terminal never. A tint is a background, so the band's cell count does not change.
+   */
+  chips?: { warn: string; alert: string; info: string }
 }
 
 const INK: Pair = { light: '#2b2a27', dark: '#ecebe6' }
@@ -48,6 +61,9 @@ export const STANDARD: ModsTheme = {
   // A translucent grey reads on a light and a dark theme alike.
   card: { border: 'rgba(127,127,127,0.22)', fill: 'rgba(127,127,127,0.06)' },
   density: { cardPaddingX: 1, cardPaddingY: 1, cardGap: 1, terminalGap: 2 },
+  shape: { border: 'round' },
+  title: { bold: true },
+  summary: 'always',
 }
 
 /**
@@ -64,6 +80,10 @@ export const COMPACT: ModsTheme = {
   text: STANDARD.text,
   card: { border: 'rgba(127,127,127,0.16)', fill: 'rgba(127,127,127,0)' },
   density: { cardPaddingX: 1, cardPaddingY: 'sm', cardGap: 'sm', terminalGap: 1 },
+  // Square corners and a lighter title read plainer; the summary waits until a card is opened.
+  shape: { border: 'single' },
+  title: { weight: 'medium' },
+  summary: 'open',
 }
 
 /**
@@ -83,6 +103,13 @@ export const VIVID: ModsTheme = {
   text: { warn: '#c98418', alert: '#de4238', info: '#3a80d9' },
   card: { border: 'rgba(124,77,204,0.28)', fill: 'rgba(124,77,204,0.07)' },
   density: STANDARD.density,
+  // One violet for the title and the hover border: it reads on light (4.1:1) and dark (3.5:1) alike.
+  shape: { border: 'round', hover: '#8b63d9' },
+  title: { bold: true, size: 'heading', color: '#8b63d9' },
+  switch: 'primary',
+  summary: 'always',
+  // Faint, so a tone's text keeps about its contrast on the tint.
+  chips: { warn: 'rgba(201,132,24,0.12)', alert: 'rgba(222,66,56,0.12)', info: 'rgba(58,128,217,0.12)' },
 }
 
 /** Every preset, `standard` first: the order of the picker. */
