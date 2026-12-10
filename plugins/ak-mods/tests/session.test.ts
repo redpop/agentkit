@@ -482,3 +482,11 @@ test('a failing theme write answers themeFailed and leaves the state', { plugins
   expect(ran.text).toBe(texts('en').themeFailed)
   expect(await call($, 'ak-a', 'theme')).toBe(before)
 })
+
+test('ak-mods theme takes a name in any case, as the list spells it', { plugins: PLUGINS }, async ($, on) => {
+  engine(on, {})
+  await start($)
+  const ran = await runCommand($, 'ak-mods', 'theme Compact')
+  expect(ran.text).toBe(texts('en').themeSet('Compact'))
+  expect(await call($, 'ak-a', 'store', 'theme')).toBe('compact')
+})

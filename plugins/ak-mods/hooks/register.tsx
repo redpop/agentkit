@@ -129,7 +129,8 @@ export const register: Register = on => {
     if (sub === 'theme') {
       const [lang, stored] = await Promise.all([languageFor($), $.store.get('theme').catch(() => undefined)])
       const t = texts(lang)
-      const picked = THEMES.find(theme => theme.name === name)
+      // In any case: the list spells the names as labels (`Compact`).
+      const picked = THEMES.find(theme => theme.name === name?.toLowerCase())
       if (picked === undefined) {
         return { text: t.themeList(THEMES.map(theme => theme.label).join(', '), themeOf(stored).label) }
       }

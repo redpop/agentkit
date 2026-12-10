@@ -73,7 +73,7 @@ pane's spacing. Mods hand tones, not colours, so a theme changes none of them.
 The choice is stored at once, shared by every chat like the order: a new chat starts with it, and a
 chat open meanwhile shows it the next time its band or pane redraws. A stored name no theme
 has draws `standard`. On the terminal the tones keep following the terminal's own theme, so a theme
-there changes only the spacing and when the summary shows. Fonts, corner radius, border width and
+there changes only the spacing, the title's weight and when the summary shows. Fonts, corner radius, border width and
 shadows are not in a theme: the hooks API draws none of them.
 
 ## Band

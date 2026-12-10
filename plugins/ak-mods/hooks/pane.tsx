@@ -100,9 +100,9 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         // title, dim. On the right the standard star, then the switch: a mod's two settings side
         // by side. The switch is the one framed button and never shrinks: in a narrow pane the title
         // wraps instead. The desktop app draws a Button's label and never its children, so the
-        // triangle and the star are glyph labels, and the title is bold text beside the triangle.
-        // On a surface that draws pictures each mod sits on a faint surface of its own, rounded and
-        // edged by a hairline, as grouped settings do: where a mod begins and ends shows without a
+        // triangle and the star are glyph labels, and the title is text beside the triangle, in the theme's weight.
+        // On a surface that draws pictures each mod sits on a faint surface of its own, edged by a
+        // hairline in the theme's border style, as grouped settings do: where a mod begins and ends shows without a
         // rule between them, in the theme's card colours, which read on a light and a dark theme
         // alike. The terminal parts the mods by space.
         const surface =
