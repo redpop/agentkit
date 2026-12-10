@@ -63,7 +63,10 @@ keeps its place in the stored order and takes it again once it is back.
 
 The theme sets how the pane and the band look: the colours of rings, icons and tone text on the
 desktop app, the cards' frame and fill, the title's weight, when a card shows its summary, and the
-pane's spacing. Mods hand tones, not colours, so a theme changes none of them.
+pane's spacing. Mods hand tones, not colours, so a theme changes none of them. A mod that draws
+colours of its own reads the picked theme's with `$.mods.theme()` (see
+[Writing an AgentKit mod](../writing-a-mod.md)): the own bands of `ak-ci`, `ak-pause`, `ak-usage`
+and `ak-keepwarm` take its tone text, the cards of the `ak-todo` pane its frame and fill.
 
 | Theme | Look |
 | -------- | -------- |
@@ -94,8 +97,8 @@ a segment, there is no band and no button; `/ak-mods` still opens the pane.
 The band stays quiet at rest. Colour marks only what needs attention: `ok` draws in the text colour,
 `warn` in the theme's warning colour, `alert` in its error colour, `info` in its suggestion colour,
 and `dim` dimmed. On the terminal the colours are theme keys, so they follow a light or a dark theme;
-the desktop app paints no theme key on text, so there the text takes fixed colours that read on
-either appearance. A ring takes
+the desktop app paints no theme key on text, so there the text takes the theme's colours, each
+picked to read on either appearance. A ring takes
 the same tone in colours of its own, which follow the desktop app's light or dark appearance. Three
 cells of space part the segments on the terminal, two on the desktop app, with no rule between them.
 Digits draw at one width, so a figure that counts down does not shift. The `mods` button sits dimmed
