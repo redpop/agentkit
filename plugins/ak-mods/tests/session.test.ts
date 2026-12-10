@@ -3,6 +3,7 @@ import type { On, Register } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 import { runCommand } from './command'
 
+import { texts } from '../hooks/i18n'
 import { initialOn, pruneKeys } from '../hooks/switches'
 
 // As in noun.test.ts, every `$.mods`, `$.state` and `$.store` read is made
@@ -37,7 +38,9 @@ const probe: Register = on => {
                   ? await $.mods.segment(arg)
                   : op === 'segments'
                     ? (await $.state.get({ plugin: 'ak-mods', key: 'segments' })).value
-                    : await $.store.keys()
+                    : op === 'theme'
+                      ? (await $.state.get({ plugin: 'ak-mods', key: 'theme' })).value
+                      : await $.store.keys()
 
     return { text: JSON.stringify(answer ?? null) }
   })
@@ -431,3 +434,54 @@ for (const reason of ['clear', 'resume'] as const) {
     expect(JSON.parse((await runCommand($, 'ak-watch')).text ?? 'null')).toEqual({ 'ak-b': true })
   })
 }
+
+test('ak-mods theme standard stores and mirrors the theme', { plugins: PLUGINS }, async ($, on) => {
+  engine(on, {})
+  await start($)
+  const ran = await runCommand($, 'ak-mods', 'theme standard')
+  expect(ran.text).toBe(texts('en').themeSet('Standard'))
+  expect(await call($, 'ak-a', 'store', 'theme')).toBe('standard')
+  expect(await call($, 'ak-a', 'theme')).toBe('standard')
+})
+
+test('ak-mods theme with an unknown name lists the themes and writes nothing', { plugins: PLUGINS }, async ($, on) => {
+  engine(on, {})
+  await start($)
+  const ran = await runCommand($, 'ak-mods', 'theme nope')
+  expect(ran.text).toBe(texts('en').themeList('Standard', 'Standard'))
+  expect(await call($, 'ak-a', 'store', 'theme')).toBeNull()
+})
+
+test('ak-mods theme alone lists the themes and marks the stored one active', { plugins: PLUGINS }, async ($, on) => {
+  engine(on, { theme: 'standard' })
+  await start($)
+  const ran = await runCommand($, 'ak-mods', 'theme')
+  expect(ran.text).toBe(texts('en').themeList('Standard', 'Standard'))
+})
+
+test('ak-mods with no args still toggles the pane', { plugins: PLUGINS }, async ($, on) => {
+  engine(on, {})
+  on('ui.panes', () => ({ value: [] }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  await start($)
+  const ran = await runCommand($, 'ak-mods', '')
+  expect(ran.text).toBe(texts('en').opened)
+})
+
+test('a failing theme write answers themeFailed and leaves the state', { plugins: PLUGINS }, async ($, on) => {
+  on('store.set', { key: 'theme' }, () => {
+    throw new Error('store down')
+  })
+  engine(on, {})
+  await start($)
+  const before = await call($, 'ak-a', 'theme')
+  const ran = await runCommand($, 'ak-mods', 'theme standard')
+  expect(ran.text).toBe(texts('en').themeFailed)
+  expect(await call($, 'ak-a', 'theme')).toBe(before)
+})
+
+test('session start mirrors a stored unknown theme as standard', { plugins: PLUGINS }, async ($, on) => {
+  engine(on, { theme: 'gone' })
+  await start($)
+  expect(await call($, 'ak-a', 'theme')).toBe('standard')
+})

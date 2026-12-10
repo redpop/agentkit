@@ -4,7 +4,7 @@ import type { ModsCardRow, ModsIcon, ModsInfo, ModsPart, ModsRow, ModsSegment, M
 import { bandWidth, layout, TOGGLE_HOTKEY, toggleLabel } from './band'
 import type { Segment } from './band'
 import { languageFor, texts } from './i18n'
-import { STANDARD } from './theme'
+import { STANDARD, themeOf } from './theme'
 import type { ModsTheme } from './theme'
 import { toggleMod, togglePane } from './toggle'
 
@@ -454,11 +454,16 @@ export async function renderBand(
   // passes, and the mods, whose declare fails the same way, draw their own.
   let read
   try {
-    read = await Promise.all([$.mods.list(), $.state.get({ plugin: 'ak-mods', key: 'segments' })])
+    read = await Promise.all([
+      $.mods.list(),
+      $.state.get({ plugin: 'ak-mods', key: 'segments' }),
+      $.state.get({ plugin: 'ak-mods', key: 'theme' }),
+    ])
   } catch {
     return next(e)
   }
-  const [list, { value: stored = {} }] = read
+  const [list, { value: stored = {} }, { value: themeName }] = read
+  const theme = themeOf(themeName)
   if ((e.surface !== 'terminal' && e.surface !== 'desktop') || e.props.hasSurvey) return next(e)
 
   // A pane-only segment or button is the Mods pane's: the band neither draws it nor counts its room.
@@ -507,7 +512,7 @@ export async function renderBand(
     if (isGlyph(edge)) return false
     if (isOwnButton) return true
     const lookOf = (part: ModsPart) => {
-      const props = toneProps(part.tone ?? one.tone, surface)
+      const props = toneProps(part.tone ?? one.tone, surface, theme)
 
       return props.color !== undefined ? 'color' : props.dimColor === true ? 'dim' : 'plain'
     }
@@ -549,7 +554,7 @@ export async function renderBand(
                 ? // The text is the segment's own button: a press runs its command, its hotkey with it.
                   segmentView(draws, e.surface, one, `text-${one.name}`, () => {
                     $.command.run({ command: one.button?.command ?? '', args: one.button?.args ?? '' }).catch(() => {})
-                  }, hotkeys.get(one.name))
+                  }, hotkeys.get(one.name), false, false, theme)
                 : e.surface === 'desktop' && cardRowsOf(one) !== undefined
                   ? // Only the pane opens here, as `m` opens it too: a coloured run keeps its colour.
                     segmentView(
@@ -562,8 +567,10 @@ export async function renderBand(
                       },
                       undefined,
                       true,
+                      false,
+                      theme,
                     )
-                  : segmentView(draws, e.surface, one, `text-${one.name}`)}
+                  : segmentView(draws, e.surface, one, `text-${one.name}`, undefined, undefined, false, false, theme)}
               {one.button !== undefined && one.isCompact !== true && !(e.surface === 'desktop' && one.button.isOnText === true) && (
                 <Button
                   key={`seg-${one.name}`}

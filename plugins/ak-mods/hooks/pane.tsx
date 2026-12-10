@@ -4,7 +4,7 @@ import type { EngineInterface, RenderInput } from 'claude-code'
 import { layout } from './band'
 import { cardRows, drawable, segmentView } from './band-render'
 import { languageFor, texts } from './i18n'
-import { STANDARD } from './theme'
+import { THEMES, themeOf } from './theme'
 
 // The surfaces that draw a `Select`: the mobile app draws none yet, and an element a surface does
 // not know renders as nothing, so the table `resolve` answers is no guide.
@@ -31,7 +31,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
   const { Box, Button, Text } = draws
   // The reads subscribe the pane: a switch, a declare or a publish redraws it
   // (the list reads the switches and the declared mods).
-  const [list, { value: expanded = {} }, { value: menu = {} }, { value: stored = {} }, { value: width = e.props.bodyColumns }, isMoved] =
+  const [list, { value: expanded = {} }, { value: menu = {} }, { value: stored = {} }, { value: width = e.props.bodyColumns }, isMoved, { value: themeName }] =
     await Promise.all([
       $.mods.list(),
       $.state.get({ plugin: 'ak-mods', key: 'expanded' }),
@@ -39,6 +39,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
       $.state.get({ plugin: 'ak-mods', key: 'segments' }),
       $.state.get({ plugin: 'ak-mods', key: 'width' }),
       $.mods.isOrderMoved(),
+      $.state.get({ plugin: 'ak-mods', key: 'theme' }),
     ])
 
   // The cut the band makes, counted again here, on the surfaces that draw the
@@ -57,7 +58,8 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         ).hidden
       : []
   const t = texts(await languageFor($))
-  const theme = STANDARD
+  const theme = themeOf(themeName)
+  const themeTitle = (name: string) => t.themeTitles[name] ?? name
   const dropped = warning(hidden, new Map(list.map(row => [row.name, row.title])), t)
   // Each row's current segment too, in its band colour: the pane draws on every
   // surface, the band only on the terminal and the desktop app.
@@ -147,7 +149,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
               // The segment takes the room and wraps as a line; the button keeps its size at the end.
               <Box flexDirection="row" alignItems="center" justifyContent="space-between" columnGap={1} marginTop={1}>
                 <Box flexGrow={1} flexShrink={1}>
-                  {segmentView(draws, e.surface, one, `text-${row.name}`, undefined, undefined, false, true)}
+                  {segmentView(draws, e.surface, one, `text-${row.name}`, undefined, undefined, false, true, theme)}
                 </Box>
                 {one.button !== undefined && (
                   <Button
@@ -259,6 +261,24 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
           </Box>
         )
       })}
+      {/* The theme is the whole pane's, not a mod's: under the mods; the band's warning and the footnote stay last. A pick runs
+          `/ak-mods theme`, which stores it for every chat. A surface without a picker shows it. */}
+      <Box flexDirection="row" alignItems="center" columnGap={1} marginTop={1}>
+        <Text dimColor>{t.theme}</Text>
+        {PICKER_SURFACES.has(e.surface) && 'Select' in draws ? (
+          <draws.Select
+            key="pick-theme"
+            options={THEMES.map(one => ({ value: one.name, label: themeTitle(one.name) }))}
+            value={theme.name}
+            onSelect={value => {
+              // A command the host refuses changes nothing in the pane.
+              $.command.run({ command: 'ak-mods', args: `theme ${value}` }).catch(() => {})
+            }}
+          />
+        ) : (
+          <Text key="value-theme">{themeTitle(theme.name)}</Text>
+        )}
+      </Box>
       {dropped !== undefined && <Text dimColor>{dropped}</Text>}
       {isMoved && (
         <Box marginTop={1}>

@@ -7,6 +7,7 @@ import { renderPane } from './pane'
 import { togglePane } from './toggle'
 import { fullOrder, initialOn, isAgentKit, moved, namesOf, pruneKeys, rows, savedOf, upsert } from './switches'
 import { languageFor, learnLanguage, texts } from './i18n'
+import { THEMES, themeOf } from './theme'
 
 // `$` (here `built`) is spelled `built.state.get(REF)` at every call site: the
 // engine refuses a module that hands it to a helper, `read` and `update` included.
@@ -15,6 +16,7 @@ const ON = { plugin: 'ak-mods', key: 'on' } as const
 const STANDARD = { plugin: 'ak-mods', key: 'standard' } as const
 const SEGMENTS = { plugin: 'ak-mods', key: 'segments' } as const
 const ORDER = { plugin: 'ak-mods', key: 'order' } as const
+const THEME = { plugin: 'ak-mods', key: 'theme' } as const
 
 // How many other sessions' switches the store keeps; older ones are dropped at start.
 const KEPT_SESSIONS = 100
@@ -79,6 +81,11 @@ export const register: Register = on => {
     for (const key of pruneKeys(others, KEPT_SESSIONS)) {
       await $.store.delete(key)
     }
+    // The theme is every chat's: the state mirrors the stored one, a name no preset has as standard.
+    await $.store
+      .get('theme')
+      .then(stored => $.state.set(THEME, themeOf(stored).name))
+      .catch(() => undefined)
 
     return next(e)
   })
@@ -121,7 +128,27 @@ export const register: Register = on => {
   // runs: a drawing may not write state. The band's `mods` button records it
   // too. No usable width keeps the last one; with none at all the pane counts
   // with its own width.
+  // `/ak-mods theme <name>` picks the theme for every chat; without a known name it lists them.
   on('command.run', { command: 'ak-mods' }, async ($, e) => {
+    const [sub, name] = e.args.trim().split(/\s+/)
+    if (sub === 'theme') {
+      const t = texts(await languageFor($))
+      const title = (one: string) => t.themeTitles[one] ?? one
+      const picked = THEMES.find(theme => theme.name === name)
+      if (picked === undefined) {
+        const active = themeOf(await $.store.get('theme').catch(() => undefined)).name
+        return { text: t.themeList(THEMES.map(theme => title(theme.name)).join(', '), title(active)) }
+      }
+      // The state follows the store only once it holds: pane and store never disagree.
+      try {
+        await $.store.set('theme', picked.name)
+      } catch {
+        return { text: t.themeFailed }
+      }
+      await $.state.set(THEME, picked.name).catch(() => undefined)
+      return { text: t.themeSet(title(picked.name)) }
+    }
+
     const done = await togglePane($, bandWidth({ terminalColumns: e.presentation.columns }))
 
     const t = texts(await languageFor($))
