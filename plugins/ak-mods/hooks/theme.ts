@@ -1,31 +1,14 @@
 import type { Space } from 'claude-code'
 
-import type { ModsTone } from '../types'
-
-/** A colour for the light appearance and one for the dark. */
-type Pair = { light: string; dark: string }
+import type { ModsColourPair as Pair, ModsThemeColours } from '../types'
 
 /**
  * How the Mods pane and the band look: every colour and spacing ak-mods draws with. One theme
  * stands for every chat; mods hand tones, not colours, so a theme changes none of them.
  */
-export type ModsTheme = {
-  /** One word: the value stored and the option's value. */
-  name: string
+export type ModsTheme = ModsThemeColours & {
   /** What the picker and `/ak-mods theme` show: a name, the same in every language. */
   label: string
-  /**
-   * Desktop ring and icon colours. A picture switches light and dark by its own colour-scheme
-   * query, as the desktop gives the band no light or dark signal. `ok` is the primary colour.
-   */
-  rings: Record<ModsTone, Pair> & { track: Pair }
-  /**
-   * Desktop text colours of the tones that have one. Text gets no light or dark signal and no theme
-   * key there, so each is one colour between a ring's light and dark ones, read on either.
-   */
-  text: { warn: string; alert: string; info: string }
-  /** Desktop card surface, the secondary colour: one value each, as it must read on light and dark. */
-  card: { border: string; fill: string }
   /**
    * Pane spacing: a card's padding and the space under it, on the desktop and the terminal. A number
    * is cells; a step (`'sm'`) is sized by each surface, finer than a cell on the desktop.
@@ -88,3 +71,11 @@ export const THEMES: readonly ModsTheme[] = [STANDARD, COMPACT]
 
 /** The preset named `value`, else `standard`: a name no preset has any more draws today's look. */
 export const themeOf = (value: unknown): ModsTheme => THEMES.find(theme => theme.name === value) ?? STANDARD
+
+/** What `$.mods.theme()` hands a mod: the colours alone, as copies, so no caller changes a preset. */
+export const coloursOf = ({ name, rings, text, card }: ModsTheme): ModsThemeColours => ({
+  name,
+  rings: Object.fromEntries(Object.entries(rings).map(([tone, pair]) => [tone, { ...pair }])) as ModsThemeColours['rings'],
+  text: { ...text },
+  card: { ...card },
+})

@@ -47,7 +47,8 @@ On the desktop app a wide gap parts the two figures, so a label stays with its o
 and resets are left out.
 
 Without `ak-mods` (or when it refuses the mod, or a publish fails), the mod draws its own band
-instead, never both, with the same parts and colours.
+instead, never both, with the same parts and colours: on the desktop app those of the theme
+picked in `ak-mods`, `standard`'s without it.
 
 The mod's texts follow Claude Code's `language` setting, else `LC_ALL`, `LC_MESSAGES` or `LANG`:
 German or English. In German a reset reads on a 24-hour clock, `Reset 23:10`, `Reset Sa 10:00`;

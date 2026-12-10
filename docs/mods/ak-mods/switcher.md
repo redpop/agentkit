@@ -9,9 +9,9 @@ Requires Claude Code 2.1.309 or later (hooks-module support).
 `/ak-mods` opens the **Mods** pane, or closes it while it is the pane shown. A Mods pane behind
 another tab is brought forward.
 
-`/ak-mods theme <name>` picks the theme of the pane and the band for every chat (see
-[Theme](#theme)); `/ak-mods theme` alone, or with a name no theme has, lists the themes and the
-active one and changes nothing.
+`/ak-mods theme <name>` picks the theme of the pane, the band and the colours mods draw themselves,
+for every chat (see [Theme](#theme)); `/ak-mods theme` alone, or with a name no theme has, lists
+the themes and the active one and changes nothing.
 
 ## Pane
 
@@ -47,7 +47,7 @@ apply to every chat ends the pane, in the details' size and dim.
 | ▶ / ▼ | Shows or hides the mod's details, and on the desktop app its card rows |
 | ↑ Up / ↓ Down | In an open row: moves the mod one place in the order of every chat |
 | Setting picker | In an open row of a mod with settings: picks a value; the mod's own command stores it |
-| Theme picker | Under the mods: picks the theme of the pane and the band for every chat |
+| Theme picker | Under the mods: picks the theme of the pane, the band and what mods draw themselves, for every chat |
 | Reset order | Shown while the order differs from the default: puts AgentKit's default order back |
 
 ## Order
@@ -63,7 +63,11 @@ keeps its place in the stored order and takes it again once it is back.
 
 The theme sets how the pane and the band look: the colours of rings, icons and tone text on the
 desktop app, the cards' frame and fill, the title's weight, when a card shows its summary, and the
-pane's spacing. Mods hand tones, not colours, so a theme changes none of them.
+pane's spacing. Mods hand tones, not colours, so a theme changes none of them. A mod that draws
+colours of its own reads the picked theme's with `$.mods.theme()` (see
+[Writing an AgentKit mod](../writing-a-mod.md)): the own bands of `ak-ci`, `ak-pause`, `ak-usage`
+and `ak-keepwarm` take its tone text, the cards of the `ak-todo` pane its border colour and fill
+(their corners and spacing stay).
 
 | Theme | Look |
 | -------- | -------- |
@@ -94,8 +98,8 @@ a segment, there is no band and no button; `/ak-mods` still opens the pane.
 The band stays quiet at rest. Colour marks only what needs attention: `ok` draws in the text colour,
 `warn` in the theme's warning colour, `alert` in its error colour, `info` in its suggestion colour,
 and `dim` dimmed. On the terminal the colours are theme keys, so they follow a light or a dark theme;
-the desktop app paints no theme key on text, so there the text takes fixed colours that read on
-either appearance. A ring takes
+the desktop app paints no theme key on text, so there the text takes the theme's colours, each
+picked to read on either appearance. A ring takes
 the same tone in colours of its own, which follow the desktop app's light or dark appearance. Three
 cells of space part the segments on the terminal, two on the desktop app, with no rule between them.
 Digits draw at one width, so a figure that counts down does not shift. The `mods` button sits dimmed

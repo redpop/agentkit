@@ -670,3 +670,66 @@ test('without ak-mods the own band shows the segment', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: '!12 ✓ 4:51' })).toBeDefined()
   await ui.unmount()
 })
+
+// An ak-mods that refuses the mod but names its picked theme: the mod then draws its own band, in
+// that theme's colours. The colours are none of a preset's, so only a read of the theme draws them.
+const refusing: Register = on => {
+  on('engine.create', async ($, e, next) => ({
+    ...(await next(e)),
+    mods: {
+      declare: async () => false,
+      isOn: async () => true,
+      set: async () => {},
+      setStandard: async () => {},
+      move: async () => {},
+      resetOrder: async () => {},
+      isOrderMoved: async () => false,
+      list: async () => [],
+      segment: async () => {},
+      theme: async () => ({
+        name: 'picked',
+        rings: {
+          ok: { light: '#000001', dark: '#000002' },
+          warn: { light: '#000003', dark: '#000004' },
+          alert: { light: '#000005', dark: '#000006' },
+          info: { light: '#000007', dark: '#000008' },
+          dim: { light: '#000009', dark: '#00000a' },
+          track: { light: '#00000b', dark: '#00000c' },
+        },
+        text: { warn: '#a00001', alert: '#a00002', info: '#a00003' },
+        card: { border: '#a00004', fill: '#a00005' },
+      }),
+    },
+  }))
+}
+
+const OWN_BAND = {
+  plugin: 'ak-ci',
+  component: 'AbovePrompt',
+  surface: 'desktop',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 3, bodyColumns: 80, scroll: { offset: 0, bodyRows: 3 }, view: {} },
+} as const
+
+const failedMark = async ($: Engine) => {
+  const ui = await $.ui.mount(OWN_BAND)
+  const mark = (await ui.findAll({ type: 'Text' })).find(one => one.text?.startsWith(' ✗'))
+  await ui.unmount()
+
+  return mark
+}
+
+test('the own band draws a tone on the desktop app in the theme ak-mods names', { plugins: [{ name: 'ak-mods', tier: 'user', register: refusing }] }, async ($, on) => {
+  const { clock, set } = engine(on)
+  set(FAILED)
+  await start($)
+  await clock.settle()
+  expect(await failedMark($)).toMatchObject({ props: { color: '#a00002', bold: true } })
+})
+
+test('without ak-mods the own band draws a tone on the desktop app in the standard theme', async ($, on) => {
+  const { clock, set } = engine(on)
+  set(FAILED)
+  await start($)
+  await clock.settle()
+  expect(await failedMark($)).toMatchObject({ props: { color: '#db4c46', bold: true } })
+})

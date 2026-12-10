@@ -53,6 +53,10 @@ const DESKTOP_TONES = { warn: '#cd8f2d', alert: '#db4c46', info: '#4889cd' }
 const color = surface === 'desktop' ? DESKTOP_TONES.warn : 'warning'
 ```
 
+An AgentKit mod takes these colours from the theme picked in `ak-mods` (`$.mods.theme()`, see
+[Writing an AgentKit mod](../../mods/writing-a-mod.md)) and keeps the hex values above only as the
+fallback without `ak-mods`.
+
 An `Svg` keeps its own colours, and its `@media (prefers-color-scheme: dark)` follows the app's
 appearance. A picture cannot sit inside a Button: only its neighbouring text can be pressed.
 

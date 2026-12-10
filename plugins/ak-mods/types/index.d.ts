@@ -7,6 +7,31 @@ export type ModsRow = ModsInfo & { isOn: boolean; isStandard: boolean }
 /** A segment's colour: its state, not its mod. `ok` draws in the text colour; only the others colour it. */
 export type ModsTone = 'ok' | 'warn' | 'alert' | 'info' | 'dim'
 
+/** A colour for the light appearance and one for the dark. */
+export type ModsColourPair = { light: string; dark: string }
+
+/**
+ * The colours of the theme the person picked with `/ak-mods theme`, as `$.mods.theme()` hands them
+ * to a mod that draws something of its own: the same ones the band and the Mods pane draw with.
+ */
+export type ModsThemeColours = {
+  /** The theme's one-word name (`standard`, `compact`). */
+  name: string
+  /**
+   * Desktop ring and icon colours. A picture switches light and dark by its own colour-scheme
+   * query, as the desktop gives the band no light or dark signal. `ok` is the primary colour.
+   */
+  rings: Record<ModsTone, ModsColourPair> & { track: ModsColourPair }
+  /**
+   * Desktop text colours of the tones that have one. Text gets no light or dark signal and no theme
+   * key there, so each is one colour between a ring's light and dark ones, read on either. The
+   * terminal draws a tone with its theme key (`warning`, `error`, `suggestion`) instead.
+   */
+  text: { warn: string; alert: string; info: string }
+  /** Desktop card surface: one value each, as it must read on light and dark. */
+  card: { border: string; fill: string }
+}
+
 /** The line icons ak-mods draws: an id (`#`), a copy, a check mark, a clock, a flame, a snowflake, a todo list, a note, a lightning bolt. */
 export type ModsIcon = 'id' | 'copy' | 'check' | 'clock' | 'flame' | 'snowflake' | 'tasks' | 'note' | 'zap'
 
@@ -119,6 +144,15 @@ export type Mods = {
    * is not a declared AgentKit mod is ignored. Cleared when the mod is switched off and when the chat ends.
    */
   segment: (segment: ModsSegment | undefined) => Promise<void>
+  /**
+   * The colours of the theme picked for every chat, read afresh at each call; a drawing that calls
+   * it redraws when the theme changes. Optional, so a stand-in for `ak-mods` written before it
+   * still type-checks: an `ak-mods` older than 1.78.0 lacks it, and without `ak-mods` `$.mods`
+   * itself is missing. A mod calls it as `$.mods.theme!()` inside a `try` and falls back to the
+   * `standard` colours when the call throws. Not `$.mods.theme?.()`: the hooks loader refuses a
+   * module that reads an event of `$` without calling it.
+   */
+  theme?: () => Promise<ModsThemeColours>
 }
 
 declare module 'claude-code' {

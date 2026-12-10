@@ -109,7 +109,8 @@ The **⋯** menu of the card offers **open** and **Copy link**, whatever the but
 takes it, the toast shows the address instead.
 
 Without `ak-mods` (or when it refuses the mod, or a publish fails), the mod draws its own band
-instead, never both.
+instead, never both. On the desktop app its tones take the colours of the theme picked in
+`ak-mods`, `standard`'s without it.
 
 The mod's texts follow Claude Code's `language` setting, else `LC_ALL`, `LC_MESSAGES` or `LANG`:
 German or English. In German the buttons read **öffnen**, **Fehler holen** and **Link kopieren**,

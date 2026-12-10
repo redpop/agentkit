@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.78.0] - 2026-12-10
+
+### ✨ Added
+
+- `ak-mods` — `$.mods.theme()` hands a mod the colours of the theme picked with `/ak-mods theme`:
+  the desktop tone text, the ring and icon pairs and the card surface. A drawing that calls it
+  redraws on a pick. The member is optional in the contract, so a stand-in written before it still
+  type-checks.
+
+### 🔄 Changed
+
+- `ak-ci`, `ak-pause`, `ak-usage`, `ak-keepwarm` — the band a mod draws itself, while `ak-mods`
+  does not switch it, colours its tones on the desktop app in the picked theme, `standard`'s
+  without `ak-mods`.
+- `ak-todo` — the pane's cards take the picked theme's frame and fill on the desktop app: hairline
+  without a fill under `compact`.
+
 ## [1.77.0] - 2026-12-10
 
 ### ✨ Added

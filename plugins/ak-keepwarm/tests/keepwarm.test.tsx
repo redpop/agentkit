@@ -800,7 +800,7 @@ test('after a resume the resumed chat shows its keep warm at once, not at the ne
   expect(segments(toasts).at(-1)?.text).toBe('◆ kept warm')
 })
 
-test('the own band paints its tone on the desktop app in a fixed colour, the theme key on the terminal', async ($, on) => {
+test('without ak-mods the own band paints its tone on the desktop app in the standard theme, the theme key on the terminal', async ($, on) => {
   engine(on, { usage: usage(200000, 0), calls: 0 })
   on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
     const { Text } = $.ui.resolve(e)
@@ -815,4 +815,51 @@ test('the own band paints its tone on the desktop app in a fixed colour, the the
     expect(await ui.find({ type: 'Text', text: /kept warm/ })).toMatchObject({ props: { color } })
     await ui.unmount()
   }
+})
+
+// An ak-mods that refuses the mod but names its picked theme: the mod then draws its own band, in
+// that theme's colours. The colours are none of a preset's, so only a read of the theme draws them.
+const refusing: Register = on => {
+  on('engine.create', async ($, e, next) => ({
+    ...(await next(e)),
+    mods: {
+      declare: async () => false,
+      isOn: async () => true,
+      set: async () => {},
+      setStandard: async () => {},
+      move: async () => {},
+      resetOrder: async () => {},
+      isOrderMoved: async () => false,
+      list: async () => [],
+      segment: async () => {},
+      theme: async () => ({
+        name: 'picked',
+        rings: {
+          ok: { light: '#000001', dark: '#000002' },
+          warn: { light: '#000003', dark: '#000004' },
+          alert: { light: '#000005', dark: '#000006' },
+          info: { light: '#000007', dark: '#000008' },
+          dim: { light: '#000009', dark: '#00000a' },
+          track: { light: '#00000b', dark: '#00000c' },
+        },
+        text: { warn: '#a00001', alert: '#a00002', info: '#a00003' },
+        card: { border: '#a00004', fill: '#a00005' },
+      }),
+    },
+  }))
+}
+
+test('the own band paints its tone on the desktop app in the theme ak-mods names', { plugins: [{ name: 'ak-mods', tier: 'user', register: refusing }] }, async ($, on) => {
+  engine(on, { usage: usage(200000, 0), calls: 0 })
+  on('ui.render', { component: 'AbovePrompt' }, ($, e) => {
+    const { Text } = $.ui.resolve(e)
+
+    return <Text>engine</Text>
+  })
+  await startChat($)
+  await keepwarm($)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /kept warm/ })).toMatchObject({ props: { color: '#a00003' } })
+  await ui.unmount()
 })
