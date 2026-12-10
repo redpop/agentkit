@@ -7,10 +7,11 @@ import { languageFor, texts } from './i18n'
 import { THEMES, themeOf } from './theme'
 
 // A hairline as wide as its slot: the markup is wider than any pane, and the Svg element draws it
-// at most as wide as its slot, one pixel high.
+// at most as wide as its slot, one pixel high. `crispEdges` snaps it to whole device pixels: a
+// rule that lands between two would otherwise draw two pixels wide and soft.
 const ruleSvg = (color: string): string =>
-  '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1" viewBox="0 0 4000 1" preserveAspectRatio="none">' +
-  `<rect width="4000" height="1" fill="${color}"/></svg>`
+  '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1" viewBox="0 0 4000 1" preserveAspectRatio="none" ' +
+  `shape-rendering="crispEdges"><rect width="4000" height="1" fill="${color}"/></svg>`
 
 // The surfaces that draw a `Select`: the mobile app draws none yet, and an element a surface does
 // not know renders as nothing, so the table `resolve` answers is no guide.
