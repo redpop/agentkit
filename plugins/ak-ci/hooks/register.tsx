@@ -18,6 +18,20 @@ import type { Segment } from './view'
 import { cardFor, segmentFor, toastFor } from './view'
 
 const NAME = 'ak-ci'
+
+// The desktop text colours of ak-mods' `standard` theme: what the mod's own band draws a tone with
+// when ak-mods cannot name the picked theme's (it is not loaded, or older than 1.78.0).
+const STANDARD_TONES = { warn: '#cd8f2d', alert: '#db4c46', info: '#4889cd' } as const
+
+// The desktop text colours of the theme picked in ak-mods, else standard's (fail-open). The call
+// reads ak-mods' theme, so a drawing that makes it redraws when the theme changes.
+async function desktopTones($: EngineInterface): Promise<{ warn: string; alert: string; info: string }> {
+  try {
+    return (await $.mods.theme!()).text
+  } catch {
+    return STANDARD_TONES
+  }
+}
 const FAST_MS = 15_000
 const SLOW_MS = 150_000
 const TICK_MS = 5_000
@@ -316,13 +330,14 @@ export const register: Register = on => {
 
     const { Box, Text } = $.ui.resolve(e)
     // As ak-mods draws a tone in the shared band: `ok` in the text colour, so only what needs
-    // attention stands out. The desktop app paints no theme key on text: there the colours are
-    // fixed, as ak-mods has them.
+    // attention stands out. The desktop app paints no theme key on text: there a tone takes the
+    // colour of the theme picked in ak-mods.
     const isDesktop = e.surface === 'desktop'
+    const desktop = isDesktop ? await desktopTones($) : STANDARD_TONES
     const TONES: Record<string, { color?: string; bold?: true; dimColor?: true }> = {
-      warn: { color: isDesktop ? '#cd8f2d' : 'warning' },
-      alert: { color: isDesktop ? '#db4c46' : 'error', bold: true },
-      info: { color: isDesktop ? '#4889cd' : 'suggestion' },
+      warn: { color: isDesktop ? desktop.warn : 'warning' },
+      alert: { color: isDesktop ? desktop.alert : 'error', bold: true },
+      info: { color: isDesktop ? desktop.info : 'suggestion' },
       dim: { dimColor: true },
     }
     const mine = (

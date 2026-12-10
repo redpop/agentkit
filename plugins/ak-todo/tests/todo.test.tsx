@@ -100,6 +100,9 @@ const owner: Register = on => {
   // Between `hold` and `release` a segment call resolves without being stored, as inside the call
   // ak-mods makes when its card's picker runs a command.
   let isPressing = false
+  // The theme picked in ak-mods, as `/stand-in standard|compact` sets it: the card surfaces of
+  // ak-mods' two presets.
+  let picked: 'standard' | 'compact' = 'standard'
   on('engine.create', async ($, e, next) => {
     const built = await next(e)
     const set = async ({ name, on: isOn }: { name: string; on: boolean }) => {
@@ -127,6 +130,15 @@ const owner: Register = on => {
           if (isPressing) return
           await built.ui.toast('segment ' + JSON.stringify(typeof segment?.text === 'string' ? segment : null))
         },
+        theme: async () => {
+          const pair = { light: '#000000', dark: '#ffffff' }
+          const rings = { ok: pair, warn: pair, alert: pair, info: pair, dim: pair, track: pair }
+          const text = { warn: '#cd8f2d', alert: '#db4c46', info: '#4889cd' }
+
+          return picked === 'compact'
+            ? { name: 'compact', rings, text, card: { border: 'rgba(127,127,127,0.16)', fill: 'rgba(127,127,127,0)' } }
+            : { name: 'standard', rings, text, card: { border: 'rgba(127,127,127,0.22)', fill: 'rgba(127,127,127,0.06)' } }
+        },
       },
     }
   })
@@ -138,6 +150,11 @@ const owner: Register = on => {
   on('command.run', { command: 'stand-in' }, async ($, e) => {
     if (e.args === 'hold' || e.args === 'release') {
       isPressing = e.args === 'hold'
+
+      return {}
+    }
+    if (e.args === 'standard' || e.args === 'compact') {
+      picked = e.args
 
       return {}
     }
@@ -840,4 +857,32 @@ test('each field sits in a column box, which stretches a multi-line field across
   await ui.press({ key: 'edit-1' })
   expect((await ui.find({ key: 'edit-box-1' }))?.props.flexDirection).toBe('column')
   await ui.unmount()
+})
+
+// The capture card: the one box the pane frames on a surface that draws pictures.
+const captureCard = async ($: Engine) => {
+  const ui = await $.ui.mount(PANE)
+  const card = (await ui.findAll({ type: 'Box' })).find(one => one.props.borderStyle === 'round')
+  await ui.unmount()
+
+  return card
+}
+
+test('the pane draws its cards in the standard theme ak-mods names', OWNED, async ($, on) => {
+  engine(on)
+  await start($)
+  expect(await captureCard($)).toMatchObject({ props: { borderColor: 'rgba(127,127,127,0.22)', backgroundColor: 'rgba(127,127,127,0.06)' } })
+})
+
+test('the pane draws its cards in the compact theme ak-mods names', OWNED, async ($, on) => {
+  engine(on)
+  await start($)
+  await $.command.run({ command: 'stand-in', args: 'compact', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
+  expect(await captureCard($)).toMatchObject({ props: { borderColor: 'rgba(127,127,127,0.16)', backgroundColor: 'rgba(127,127,127,0)' } })
+})
+
+test('without ak-mods the pane draws its cards in the standard theme', async ($, on) => {
+  engine(on)
+  await start($)
+  expect(await captureCard($)).toMatchObject({ props: { borderColor: 'rgba(127,127,127,0.22)', backgroundColor: 'rgba(127,127,127,0.06)' } })
 })

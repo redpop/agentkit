@@ -7,7 +7,7 @@ import { renderPane } from './pane'
 import { togglePane } from './toggle'
 import { fullOrder, initialOn, isAgentKit, moved, namesOf, pruneKeys, rows, savedOf, upsert } from './switches'
 import { languageFor, learnLanguage, texts } from './i18n'
-import { THEMES, themeOf } from './theme'
+import { THEMES, coloursOf, themeOf } from './theme'
 
 // `$` (here `built`) is spelled `built.state.get(REF)` at every call site: the
 // engine refuses a module that hands it to a helper, `read` and `update` included.
@@ -308,6 +308,12 @@ export const register: Register = on => {
       // The `mods.segment` hook above makes the write: only it knows the
       // caller. Reached without it (the hook failed), nothing is stored.
       segment: async () => {},
+      theme: async () => {
+        // Read for the subscription; the store decides, so a theme another chat picked shows at the next draw.
+        const [, name] = await Promise.all([built.state.get(THEME), built.store.get('theme')])
+
+        return coloursOf(themeOf(name))
+      },
     }
 
     return { ...built, mods }

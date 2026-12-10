@@ -290,6 +290,19 @@ export const register: Register = on => {
 - **Other drawings** (a pane, a status entry) read `ak-mods`'s `on` switches first. The read
   subscribes the drawing, so switching the mod on or off redraws it without a reload. While off, a
   drawing returns `next(e)` and draws nothing.
+- **A colour the mod draws itself comes from the theme.** A segment hands tones, and `ak-mods`
+  colours them. What the mod draws on its own (its band while `ak-mods` does not switch it, its
+  pane) takes the colours of the theme the person picked with `/ak-mods theme`: `$.mods.theme()`
+  answers its `name`, the desktop tone text `text` (`warn`, `alert`, `info`), the ring and icon
+  pairs `rings` and the card surface `card` (`border`, `fill`). The terminal keeps its theme keys
+  (`warning`, `error`, `suggestion`). The call reads `ak-mods`'s theme, so a drawing that makes it
+  redraws on a pick. The member is optional in the contract, so a stand-in written before it still
+  type-checks: call it as `$.mods.theme!()` (the hooks loader refuses `$.mods.theme?.()`, an event
+  of `$` read without a call) inside a `try` in a top-level function declaration, and fall back to
+  `standard`'s colours, kept in the mod, when it throws: without `ak-mods`, `$.mods` is missing,
+  and an `ak-mods` older than 1.78.0 has no `theme`. `desktopTones` in
+  `plugins/ak-ci/hooks/register.tsx` and `cardColours` in `plugins/ak-todo/hooks/register.tsx` do
+  this.
 - **Every other hook** returns `next(e)` while off, except the mod's own `tool.call` (below).
 - **The mod's own command turns it on**, then does what it does. Commands stay listed while the
   mod is off.
@@ -381,6 +394,10 @@ To test a mod's publish path in its own tests, stand in for `ak-mods`, as
   read and write the `on` switches, and `segment` reports each segment as a toast the test reads.
 - It registers a command (`/stand-in on|off|…`) that the test runs to switch the mod. The test's
   own `$` carries no plugin's nouns.
+- It answers `theme` when the test checks the mod's own colours: with colours no preset has, so
+  only a read of the theme draws them (`refusing` in `plugins/ak-ci/tests/ci.test.tsx`, whose
+  `declare` resolves false, so the mod draws its own band), or with each preset's (`ak-todo`'s
+  stand-in, `/stand-in compact`). A mod test without the stand-in finds `standard`'s colours.
 - It models the blind spot above: a `segment` call made while its `set` runs is dropped. A
   stand-in that stores it would pass a mod that publishes from inside the switch hook, which the
   real `ak-mods` loses.
