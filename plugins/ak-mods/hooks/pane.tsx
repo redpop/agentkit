@@ -61,18 +61,15 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
       : []
   const t = texts(await languageFor($))
   const theme = themeOf(themeName)
-  // One value from fixed options: a pick runs `command` with `prefix value`, which stores it; a
-  // surface without a picker shows the value's label.
-  const picker = (key: string, options: { value: string; label?: string }[], value: string, command: string, prefix: string) =>
+  // One value from fixed options: a pick runs `onPick` with the value; a surface without a picker
+  // shows the value's label.
+  const picker = (key: string, options: { value: string; label?: string }[], value: string, onPick: (picked: string) => void) =>
     PICKER_SURFACES.has(e.surface) && 'Select' in draws ? (
       <draws.Select
         key={`pick-${key}`}
         options={options}
         value={value}
-        onSelect={picked => {
-          // A command the host refuses changes nothing in the pane.
-          $.command.run({ command, args: `${prefix} ${picked}` }).catch(() => {})
-        }}
+        onSelect={onPick}
       />
     ) : (
       <Text key={`value-${key}`}>{options.find(option => option.value === value)?.label ?? value}</Text>
@@ -245,7 +242,10 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
                       <Box width={column} flexShrink={0}>
                         <Text dimColor>{setting.label}</Text>
                       </Box>
-                      {picker(`${row.name}-${setting.key}`, setting.options, setting.value, command, setting.key)}
+                      {picker(`${row.name}-${setting.key}`, setting.options, setting.value, picked => {
+                        // A mod's own command stores its setting; one the host refuses changes nothing.
+                        $.command.run({ command, args: `${setting.key} ${picked}` }).catch(() => {})
+                      })}
                     </Box>
                   )
                 })}
@@ -267,10 +267,17 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         )
       })}
       {/* The theme is the whole pane's, not a mod's: under the mods; the band's warning and the
-          footnote stay last. A pick runs `/ak-mods theme`, which stores it for every chat. */}
+          footnote stay last. A pick stores it for every chat here, not through `/ak-mods theme`:
+          the desktop app refuses a command run from the pane, and a busy chat would queue it. */}
       <Box flexDirection="row" alignItems="center" columnGap={1} marginTop={1}>
         <Text dimColor>{t.theme}</Text>
-        {picker('theme', THEMES.map(one => ({ value: one.name, label: one.label })), theme.name, 'ak-mods', 'theme')}
+        {picker('theme', THEMES.map(one => ({ value: one.name, label: one.label })), theme.name, picked => {
+          // The store decides; the state changes only once it holds, so every drawing redraws with it.
+          void $.store
+            .set('theme', picked)
+            .then(() => $.state.set({ plugin: 'ak-mods', key: 'theme' }, picked))
+            .catch(() => {})
+        })}
       </Box>
       {dropped !== undefined && <Text dimColor>{dropped}</Text>}
       {isMoved && (

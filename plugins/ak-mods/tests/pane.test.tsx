@@ -989,14 +989,8 @@ test('settings that are not well formed are left out', { plugins: MODS }, async 
   }
 })
 
-test('the footer offers the theme picker, and a pick runs /ak-mods theme', { plugins: MODS }, async ($, on) => {
+test('the footer offers the theme picker on every picker surface', { plugins: MODS }, async ($, on) => {
   engine(on)
-  const ran: string[] = []
-  on('command.run', { command: 'ak-mods' }, (_, e) => {
-    ran.push(`${e.command} ${e.args}`)
-
-    return { text: '' }
-  })
   await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
 
   for (const surface of SURFACES) {
@@ -1004,10 +998,23 @@ test('the footer offers the theme picker, and a pick runs /ak-mods theme', { plu
     const picker = await ui.find({ key: 'pick-theme' })
     expect(picker).toMatchObject({ type: 'Select', props: { value: 'standard' } })
     expect((picker?.props.options as { value: string }[]).map(one => one.value)).toEqual(THEMES.map(one => one.name))
-    await ui.select({ key: 'pick-theme', value: 'standard' })
     await ui.unmount()
   }
-  expect(ran).toEqual(['ak-mods theme standard', 'ak-mods theme standard'])
+})
+
+test('a theme pick holds when the host refuses to run commands from the pane', { plugins: MODS }, async ($, on) => {
+  engine(on)
+  // The desktop app refused `$.command.run` from the pane's picker: the pick never reached the store.
+  on('command.run', { command: 'ak-mods' }, () => {
+    throw new Error('refused')
+  })
+  await callAs($, 'ak-a', 'declare', { name: 'ak-a', title: 'Alpha', summary: 's', details: 'd' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.select({ key: 'pick-theme', value: 'compact' })
+  await ui.unmount()
+  const again = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect((await again.find({ key: 'pick-theme' }))?.props.value).toBe('compact')
+  await again.unmount()
 })
 
 test('a surface without a picker shows the active theme as text', { plugins: MODS }, async ($, on) => {
