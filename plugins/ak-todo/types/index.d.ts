@@ -28,9 +28,10 @@ declare module 'claude-code' {
       /**
        * The pane's own view: the row being edited, the kind a new entry gets, the open folds, the
        * open row, how many were added (the add field's key, so it empties after each), and the
-       * text a field got back as too long, to be shortened there.
+       * text a field got back as too long, to be shortened there, and whether emptying the trash
+       * waits for its confirmation.
        */
-      view: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number; draft?: string; editDraft?: string }
+      view: { editing?: number; kind: Kind; open: string[]; menu?: number; added?: number; draft?: string; editDraft?: string; isConfirmingEmpty?: boolean }
     }
   }
 }
