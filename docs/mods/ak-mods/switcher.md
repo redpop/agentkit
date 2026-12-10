@@ -37,8 +37,8 @@ picker yet, shows the values as text. There each mod sits on a faint surface of 
 the theme draws it; the terminal parts the mods by space. Under the mods, **Theme** picks the theme
 for every chat; a surface without a picker shows the active one as text. While the order differs
 from the default, **Reset order** follows the mods and puts the default back; a move that brings the
-default back hides it as well. A note on how the switches reset and that the order and the theme
-apply to every chat ends the pane, in the details' size and dim.
+default back hides it as well. A note that the theme and the order apply to every chat, and how the
+switches of this chat reset, ends the pane, in the details' size and dim.
 
 | Button | Effect |
 | -------- | -------- |
