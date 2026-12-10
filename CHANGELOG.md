@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixed
 
-- `ak-todo` — Claude names an entry to you by the number the pane shows (`T1`, `N1`), not by its
-  id. It spoke of "todo 92" while the pane and the `/todo` commands know only `T1`.
+- `ak-todo` — Claude names an entry to you by the number the pane shows and its text
+  (`T1 Fix login`), not by its id. It spoke of "todo 92" while the pane and the `/todo` commands
+  know only `T1`.
 
 ## [1.78.3] - 2026-12-10
 
