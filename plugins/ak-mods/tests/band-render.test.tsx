@@ -2,6 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { On, Register } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 import { runCommand } from './command'
+import { STANDARD, themeOf } from '../hooks/theme'
 
 const BAND = {
   plugin: 'ak-mods',
@@ -1001,4 +1002,16 @@ test('a segment never shrinks: its text does not wrap inside a row it only just 
     expect(await ui.find({ key: 'segment-ak-b' })).toMatchObject({ props: { flexShrink: 0 } })
     await ui.unmount()
   }
+})
+
+test('the band draws in the picked preset', { plugins: [consumer('ak-a')] }, async ($, on) => {
+  engine(on)
+  await runCommand($, 'ak-mods', 'theme bunt')
+  await publish($, 'ak-a', 'Alpha', { text: 'hot', parts: [{ text: 'hot', tone: 'warn' }] })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  // The run sits inside the segment's Text, which reads `hot` as well: the coloured one is the run.
+  const colours = (await ui.findAll({ type: 'Text' })).filter(one => one.text === 'hot').map(one => one.props.color)
+  expect(colours).toContain(themeOf('bunt').text.warn)
+  expect(themeOf('bunt').text.warn).not.toBe(STANDARD.text.warn)
+  await ui.unmount()
 })

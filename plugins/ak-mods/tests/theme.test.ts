@@ -44,3 +44,21 @@ test('a theme reaches the ring and the tone', () => {
   expect(toneProps('warn', 'desktop', T)).toEqual({ color: '#333333' })
   expect(toneProps('warn', 'terminal', T)).toEqual({ color: 'warning' })
 })
+
+test('every preset keeps terminal tones as theme keys', () => {
+  for (const preset of THEMES) {
+    for (const tone of ['ok', 'warn', 'alert', 'info', 'dim'] as const) {
+      expect(toneProps(tone, 'terminal', preset)).toEqual(toneProps(tone, 'terminal', STANDARD))
+    }
+  }
+})
+
+test('every preset draws ok text in the text colour, so a band at rest stays quiet', () => {
+  for (const preset of THEMES) {
+    expect(toneProps('ok', 'desktop', preset)).toEqual({})
+  }
+})
+
+test('the drafts lite and bunt follow standard', () => {
+  expect(THEMES.map(theme => theme.name)).toEqual(['standard', 'lite', 'bunt'])
+})

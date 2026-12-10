@@ -45,8 +45,43 @@ export const STANDARD: ModsTheme = {
   density: { cardPaddingX: 1, cardPaddingY: 1, cardGap: 1, terminalGap: 2 },
 }
 
+/**
+ * Plainer and tighter: the card keeps its hairline and drops its fill, sits closer to the next, and
+ * a ring at rest draws in a softer ink. The tones keep standard's colours: what they mean stays.
+ */
+export const LITE: ModsTheme = {
+  name: 'lite',
+  rings: {
+    ...STANDARD.rings,
+    ok: { light: '#55534d', dark: '#c4c2bb' },
+    track: { light: '#e6e3dd', dark: '#3a3936' },
+  },
+  text: STANDARD.text,
+  card: { border: 'rgba(127,127,127,0.16)', fill: 'rgba(127,127,127,0)' },
+  density: { cardPaddingX: 1, cardPaddingY: 0, cardGap: 1, terminalGap: 1 },
+}
+
+/**
+ * More colour: violet is the primary, a hue no tone means, so a ring at rest reads as AgentKit's own
+ * and never as a warning. The card takes a violet tint; the tones run a step more saturated.
+ */
+export const BUNT: ModsTheme = {
+  name: 'bunt',
+  rings: {
+    ok: { light: '#7448c4', dark: '#b598f2' },
+    warn: { light: '#b86f00', dark: '#f2ae3c' },
+    alert: { light: '#c8261f', dark: '#ff6e63' },
+    info: { light: '#1f66c2', dark: '#6cb0ff' },
+    dim: STANDARD.rings.dim,
+    track: { light: '#e2daf2', dark: '#453b5c' },
+  },
+  text: { warn: '#c98418', alert: '#de4238', info: '#3a80d9' },
+  card: { border: 'rgba(124,77,204,0.28)', fill: 'rgba(124,77,204,0.07)' },
+  density: STANDARD.density,
+}
+
 /** Every preset, `standard` first: the order of the picker. */
-export const THEMES: readonly ModsTheme[] = [STANDARD]
+export const THEMES: readonly ModsTheme[] = [STANDARD, LITE, BUNT]
 
 /** The preset named `value`, else `standard`: a name no preset has any more draws today's look. */
 export const themeOf = (value: unknown): ModsTheme => THEMES.find(theme => theme.name === value) ?? STANDARD

@@ -5,6 +5,9 @@ import { runCommand } from './command'
 
 import { texts } from '../hooks/i18n'
 import { initialOn, pruneKeys } from '../hooks/switches'
+import { THEMES } from '../hooks/theme'
+
+const ALL_THEMES = THEMES.map(theme => texts('en').themeTitles[theme.name]).join(', ')
 
 // As in noun.test.ts, every `$.mods`, `$.state` and `$.store` read is made
 // from inside a consumer plugin: the test's own `$` carries none of them.
@@ -448,7 +451,7 @@ test('ak-mods theme with an unknown name lists the themes and writes nothing', {
   engine(on, {})
   await start($)
   const ran = await runCommand($, 'ak-mods', 'theme nope')
-  expect(ran.text).toBe(texts('en').themeList('Standard', 'Standard'))
+  expect(ran.text).toBe(texts('en').themeList(ALL_THEMES, 'Standard'))
   expect(await call($, 'ak-a', 'store', 'theme')).toBeNull()
 })
 
@@ -456,7 +459,7 @@ test('ak-mods theme alone lists the themes and marks the stored one active', { p
   engine(on, { theme: 'standard' })
   await start($)
   const ran = await runCommand($, 'ak-mods', 'theme')
-  expect(ran.text).toBe(texts('en').themeList('Standard', 'Standard'))
+  expect(ran.text).toBe(texts('en').themeList(ALL_THEMES, 'Standard'))
 })
 
 test('ak-mods with no args still toggles the pane', { plugins: PLUGINS }, async ($, on) => {
