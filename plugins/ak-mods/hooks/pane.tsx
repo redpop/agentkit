@@ -7,8 +7,9 @@ import { languageFor, texts } from './i18n'
 import { THEMES, themeOf } from './theme'
 
 // A hairline as wide as its slot: the markup is wider than any pane, and the Svg element draws it
-// at most as wide as its slot, one pixel high. `crispEdges` snaps it to whole device pixels: a
-// rule that lands between two would otherwise draw two pixels wide and soft.
+// at most as wide as its slot, one pixel high. `crispEdges` keeps its edges sharp inside the
+// picture; where the app places the picture between two screen pixels (on a display without
+// Retina), the app still spreads it over both, and no mod sets that position.
 const ruleSvg = (color: string): string =>
   '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1" viewBox="0 0 4000 1" preserveAspectRatio="none" ' +
   `shape-rendering="crispEdges"><rect width="4000" height="1" fill="${color}"/></svg>`
