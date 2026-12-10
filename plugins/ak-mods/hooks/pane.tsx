@@ -4,6 +4,7 @@ import type { EngineInterface, RenderInput } from 'claude-code'
 import { layout } from './band'
 import { cardRows, drawable, segmentView } from './band-render'
 import { languageFor, texts } from './i18n'
+import { STANDARD } from './theme'
 
 // The surfaces that draw a `Select`: the mobile app draws none yet, and an element a surface does
 // not know renders as nothing, so the table `resolve` answers is no guide.
@@ -56,6 +57,7 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         ).hidden
       : []
   const t = texts(await languageFor($))
+  const theme = STANDARD
   const dropped = warning(hidden, new Map(list.map(row => [row.name, row.title])), t)
   // Each row's current segment too, in its band colour: the pane draws on every
   // surface, the band only on the terminal and the desktop app.
@@ -82,18 +84,18 @@ export async function renderPane($: EngineInterface, e: RenderInput<'Pane'>) {
         // triangle and the star are glyph labels, and the title is bold text beside the triangle.
         // On a surface that draws pictures each mod sits on a faint surface of its own, rounded and
         // edged by a hairline, as grouped settings do: where a mod begins and ends shows without a
-        // rule between them. A translucent grey reads on a light and a dark theme alike. The terminal
-        // parts the mods by space.
+        // rule between them, in the theme's card colours, which read on a light and a dark theme
+        // alike. The terminal parts the mods by space.
         const surface =
           e.surface === 'terminal'
-            ? { marginBottom: 2 }
+            ? { marginBottom: theme.density.terminalGap }
             : {
-                marginBottom: 1,
-                paddingX: 1,
-                paddingY: 1,
+                marginBottom: theme.density.cardGap,
+                paddingX: theme.density.cardPaddingX,
+                paddingY: theme.density.cardPaddingY,
                 borderStyle: 'round',
-                borderColor: 'rgba(127,127,127,0.22)',
-                backgroundColor: 'rgba(127,127,127,0.06)',
+                borderColor: theme.card.border,
+                backgroundColor: theme.card.fill,
               }
 
         return (

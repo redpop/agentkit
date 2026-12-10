@@ -4,6 +4,8 @@ import type { ModsCardRow, ModsIcon, ModsInfo, ModsPart, ModsRow, ModsSegment, M
 import { bandWidth, layout, TOGGLE_HOTKEY, toggleLabel } from './band'
 import type { Segment } from './band'
 import { languageFor, texts } from './i18n'
+import { STANDARD } from './theme'
+import type { ModsTheme } from './theme'
 import { toggleMod, togglePane } from './toggle'
 
 const TONES: readonly string[] = ['ok', 'warn', 'alert', 'info', 'dim'] satisfies ModsTone[]
@@ -180,54 +182,48 @@ const checked = (info: ModsInfo, stored: unknown): Segment | undefined => {
   }
 }
 
-// The desktop app paints no theme key on text: there a tone takes a fixed colour, between the
-// ring's light and dark ones, so it reads on either appearance.
-const DESKTOP_TONES = { warn: '#cd8f2d', alert: '#db4c46', info: '#4889cd' }
-
 /**
  * How a tone draws, the same in the band and the Mods pane. Colour marks what
  * needs attention: `ok` draws in the text colour, so a band at rest stays
  * quiet and a warning or an error stands out. On the terminal the colours are
  * theme keys: they follow the person's theme, light or dark.
  */
-export const toneProps = (tone: ModsTone | undefined, surface?: string): { color?: string; bold?: true; dimColor?: true } => {
+export const toneProps = (
+  tone: ModsTone | undefined,
+  surface?: string,
+  theme: ModsTheme = STANDARD,
+): { color?: string; bold?: true; dimColor?: true } => {
   const isDesktop = surface === 'desktop'
+  // The desktop app paints no theme key on text: there a tone takes the theme's fixed colour.
+  const desktop = theme.text
 
   return tone === 'warn'
-    ? { color: isDesktop ? DESKTOP_TONES.warn : 'warning' }
+    ? { color: isDesktop ? desktop.warn : 'warning' }
     : tone === 'alert'
-      ? { color: isDesktop ? DESKTOP_TONES.alert : 'error', bold: true }
+      ? { color: isDesktop ? desktop.alert : 'error', bold: true }
       : tone === 'info'
-        ? { color: isDesktop ? DESKTOP_TONES.info : 'suggestion' }
+        ? { color: isDesktop ? desktop.info : 'suggestion' }
         : tone === 'dim'
           ? { dimColor: true }
           : {}
 }
 
-// A ring's colours: the light theme's in the markup, the dark theme's through the colour-scheme
-// query of the picture itself, as the desktop gives the band no light or dark signal. A ring at
-// rest draws in the text colour, as a tone does.
-const INK = { light: '#2b2a27', dark: '#ecebe6' }
-const TRACK = { light: '#d9d6cf', dark: '#4a4945' }
-const RING_TONES: Record<ModsTone, { light: string; dark: string }> = {
-  ok: INK,
-  warn: { light: '#b7791f', dark: '#e3a53b' },
-  alert: { light: '#c53030', dark: '#f0675c' },
-  info: { light: '#2b6cb0', dark: '#64a7ea' },
-  dim: { light: '#9a968d', dark: '#8a877f' },
-}
+// A ring's colours (the theme's `rings`): the light theme's in the markup, the dark theme's through
+// the colour-scheme query of the picture itself, as the desktop gives the band no light or dark
+// signal. A ring at rest draws in the text colour, as a tone does.
 
 /** A ring filled `percent` of the way round from the top, clockwise, in a tone's colour. */
-export const ringSvg = (percent: number, tone: ModsTone | undefined): string => {
-  const { light, dark } = RING_TONES[tone ?? 'ok']
+export const ringSvg = (percent: number, tone: ModsTone | undefined, theme: ModsTheme = STANDARD): string => {
+  const { light, dark } = theme.rings[tone ?? 'ok']
+  const track = theme.rings.track
   const round = 2 * Math.PI * 6
   const arc = (round * percent) / 100
 
   return (
     // 4 px of air right of the ring, so the text beside it does not touch it.
     '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="16" viewBox="0 0 20 16">' +
-    `<style>.t{stroke:${TRACK.light}}.f{stroke:${light}}` +
-    `@media (prefers-color-scheme: dark){.t{stroke:${TRACK.dark}}.f{stroke:${dark}}}</style>` +
+    `<style>.t{stroke:${track.light}}.f{stroke:${light}}` +
+    `@media (prefers-color-scheme: dark){.t{stroke:${track.dark}}.f{stroke:${dark}}}</style>` +
     '<circle class="t" cx="8" cy="8" r="6" fill="none" stroke-width="2.6"/>' +
     (arc > 0
       ? `<circle class="f" cx="8" cy="8" r="6" fill="none" stroke-width="2.6" stroke-linecap="round" ` +
@@ -238,8 +234,8 @@ export const ringSvg = (percent: number, tone: ModsTone | undefined): string => 
 }
 
 /** A line icon in a tone's colour, which follows the app's light or dark appearance as a ring's does. */
-export const iconSvg = (icon: ModsIcon, tone: ModsTone | undefined): string => {
-  const { light, dark } = RING_TONES[tone ?? 'ok']
+export const iconSvg = (icon: ModsIcon, tone: ModsTone | undefined, theme: ModsTheme = STANDARD): string => {
+  const { light, dark } = theme.rings[tone ?? 'ok']
 
   return (
     // 6 units of air right of the icon, as beside a ring.
@@ -280,11 +276,12 @@ export const segmentView = (
   hotkey?: string,
   keepsColor = false,
   flows = false,
+  theme: ModsTheme = STANDARD,
 ) => {
   // A run's look as a Button can carry it: coloured, dim or plain. A Button draws its text in one
   // look, so a pressable line is cut where the look changes.
   const lookOf = (part: ModsPart | undefined) => {
-    const props = toneProps(part?.tone ?? one.tone, surface)
+    const props = toneProps(part?.tone ?? one.tone, surface, theme)
 
     return props.color !== undefined ? 'color' : props.dimColor === true ? 'dim' : 'plain'
   }
@@ -322,7 +319,7 @@ export const segmentView = (
     )
   }
   if (surface === 'terminal' || Svg === undefined || one.rich === undefined) {
-    return pressable(0, [segmentText(Text, one, key, surface)])
+    return pressable(0, [segmentText(Text, one, key, surface, theme)])
   }
 
   // The runs in stretches: each picture alone, the text between them together, cut where the look
@@ -340,13 +337,13 @@ export const segmentView = (
     <Box key={key} flexDirection="row" alignItems="center">
       {stretches.map(({ at, parts: [first, ...rest] }) =>
         first?.ring !== undefined ? (
-          <Svg key={`${key}-${at}`} source={ringSvg(first.ring, first.tone ?? one.tone)} alt={first.text} width={20} height={16} />
+          <Svg key={`${key}-${at}`} source={ringSvg(first.ring, first.tone ?? one.tone, theme)} alt={first.text} width={20} height={16} />
         ) : first?.icon !== undefined ? (
-          <Svg key={`${key}-${at}`} source={iconSvg(first.icon, first.tone ?? one.tone)} alt={first.text} width={20} height={16} />
+          <Svg key={`${key}-${at}`} source={iconSvg(first.icon, first.tone ?? one.tone, theme)} alt={first.text} width={20} height={16} />
         ) : flows && press === undefined ? (
           <Text key={`${key}-${at}`} tabular>
             {[first, ...rest].map((part, offset) => (
-              <Text key={`${key}-${at + offset}`} {...toneProps(part?.tone ?? one.tone, surface)}>
+              <Text key={`${key}-${at + offset}`} {...toneProps(part?.tone ?? one.tone, surface, theme)}>
                 {part?.text}
               </Text>
             ))}
@@ -355,7 +352,7 @@ export const segmentView = (
           pressable(
             at,
             [first, ...rest].map((part, offset) => (
-              <Text key={`${key}-${at + offset}`} tabular {...toneProps(part?.tone ?? one.tone, surface)}>
+              <Text key={`${key}-${at + offset}`} tabular {...toneProps(part?.tone ?? one.tone, surface, theme)}>
                 {part?.text}
               </Text>
             )),
@@ -407,15 +404,21 @@ export const cardRowsOf = (one: Segment): readonly ModsCardRow[] | undefined =>
  * tone, or in its parts, each in its own tone or else the segment's. Its
  * digits are of one width, so a figure that counts down does not shift.
  */
-export const segmentText = (Text: ElementConstructor<TextProps>, one: Segment, key: string, surface?: string) =>
+export const segmentText = (
+  Text: ElementConstructor<TextProps>,
+  one: Segment,
+  key: string,
+  surface?: string,
+  theme: ModsTheme = STANDARD,
+) =>
   one.parts === undefined ? (
-    <Text key={key} tabular {...toneProps(one.tone, surface)}>
+    <Text key={key} tabular {...toneProps(one.tone, surface, theme)}>
       {one.text}
     </Text>
   ) : (
     <Text key={key} tabular>
       {one.parts.map((part, at) => (
-        <Text key={`${key}-${at}`} {...toneProps(part.tone ?? one.tone, surface)}>
+        <Text key={`${key}-${at}`} {...toneProps(part.tone ?? one.tone, surface, theme)}>
           {part.text}
         </Text>
       ))}
