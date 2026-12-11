@@ -46,7 +46,8 @@ chat pushes from another worktree of the same repository:
 
 - After a `git push` that Claude runs (also as `git -C <path> push`, and by a subagent), the mod
   reads the pushed branches from git's output and looks each one up in `git worktree list`, by
-  its local name (`git push origin feature:integration` finds the `feature` worktree). A branch
+  its local name (`git push origin feature:integration` finds the `feature` worktree; a pushed
+  `HEAD` is the branch checked out where the push ran). A branch
   checked out in a worktree other than the session's directory becomes a tracked place. A pushed
   tag, `glab mr list`, `gh pr view` and other commands that only look start nothing; switched
   off, the mod learns nothing.

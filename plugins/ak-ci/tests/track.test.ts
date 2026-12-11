@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { MOVES, pushedBranches, worktreeOf } from '../hooks/track'
+import { MOVES, pushDir, pushedRefs, pushedBranches, worktreeOf } from '../hooks/track'
 
 test('MOVES matches git -C path push', () => {
   expect(MOVES.test('git -C ../repo-release push -u origin HEAD')).toBe(true)
@@ -77,4 +77,22 @@ test('pushedBranches skips a pushed tag', () => {
 test('pushedBranches names the local branch of a renamed push', () => {
   expect(pushedBranches(' * [new branch]      feature -> integration')).toEqual(['feature'])
   expect(pushedBranches('   1a2b3c4..5d6e7f8  HEAD -> claude/release')).toEqual(['claude/release'])
+})
+
+test('MOVES matches git -C with a backslash-escaped space', () => {
+  expect(MOVES.test('git -C ../my\\ repo push')).toBe(true)
+})
+
+test('pushedRefs keeps both names, HEAD included', () => {
+  expect(pushedRefs(' * [new branch]      HEAD -> integration')).toEqual([{ from: 'HEAD', to: 'integration' }])
+})
+
+test('pushDir names the directory a push ran in', () => {
+  expect(pushDir('git -C ../repo-feature push origin HEAD:integration')).toBe('../repo-feature')
+  expect(pushDir('git -C "../my repo" push')).toBe('../my repo')
+  expect(pushDir("git -C '../my repo' push")).toBe('../my repo')
+  expect(pushDir('git -C ../my\\ repo push')).toBe('../my repo')
+  expect(pushDir('git push origin main')).toBeUndefined()
+  expect(pushDir('grep -C 3 foo log.txt && git push')).toBeUndefined()
+  expect(pushDir('git -C ../repo-feature push && grep -C 3 error log.txt')).toBe('../repo-feature')
 })

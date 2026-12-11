@@ -1086,3 +1086,67 @@ test('a worktree is asked for its own host once', OWNED, async ($, on) => {
   await clock.advance(30_000)
   expect(runs.filter(line => line === `${RELEASE}|git remote`)).toHaveLength(1)
 })
+
+test('two changes on a pipeline settled before the session toast nothing', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, asMr77(SUCCESS)) })
+  await followRelease($, clock)
+  await clock.advance(150_000)
+  expect(plain(toasts)).toEqual([])
+})
+
+test('a new push from a tracked worktree asks for its host again', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  await clock.advance(15_000)
+  expect(runs.filter(line => line === `${RELEASE}|git remote`)).toHaveLength(2)
+})
+
+test('a push that a /clear overtakes learns nothing', OWNED, async ($, on) => {
+  const { clock, kept, hold, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await start($)
+  await clock.settle()
+  await clock.advance(5_000)
+  const release = hold(WORKTREES)
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  await $.session.end({ reason: 'clear', sessionId: 'S1', resume: { id: 'S2' } } as never)
+  release()
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a fetch that a /clear overtakes shows no place afterwards', OWNED, async ($, on) => {
+  const { clock, toasts, kept, hold, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  const release = hold(`${RELEASE}|${MRS}`)
+  await clock.advance(15_000)
+  await $.session.end({ reason: 'clear', sessionId: 'S1', resume: { id: 'S2' } } as never)
+  release()
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+  expect(segments(toasts).at(-1)).toBeUndefined()
+})
+
+test('a HEAD push under another name finds the worktree of the pushed HEAD', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  const INTEGRATION = '/Users/you/repo-integration'
+  set({
+    ...NO_MR,
+    [WORKTREES]: worktrees(['/', 'main'], [RELEASE, 'claude/release'], [INTEGRATION, 'integration']),
+    [`${RELEASE}|git rev-parse --abbrev-ref HEAD`]: { stdout: 'claude/release\n' },
+    ...inPlace(RELEASE, RUNNING),
+  })
+  await start($)
+  await clock.settle()
+  await clock.advance(5_000)
+  await bash($, `git -C ${RELEASE} push origin HEAD:integration`, { stderr: ' * [new branch]      HEAD -> integration\n' })
+  await clock.settle()
+  expect(tracked(kept).map(one => one.cwd)).toEqual([RELEASE])
+})

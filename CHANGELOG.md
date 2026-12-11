@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   followed; one drops out once its change is merged or closed, or its worktree is gone.
   `/resume` keeps them, `/clear` does not.
 - `ak-ci` — a `git -C <path> push` that Claude runs now refreshes the segment too, also with a
-  quoted path.
+  quoted or backslash-escaped path.
 
 ## [1.78.4] - 2026-12-10
 

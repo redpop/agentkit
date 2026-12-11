@@ -17,7 +17,7 @@ import { providerFor } from './detect'
 import type { ProviderName, Status } from './model'
 import { phaseOf } from './model'
 import { fetchFailure, fetchStatus, openUrl } from './provider'
-import { MOVES, pushedBranches, worktreeOf, worktrees } from './track'
+import { MOVES, pushDir, pushedRefs, worktreeOf, worktrees } from './track'
 import type { Tracked } from '../types/index'
 import type { Segment } from './view'
 import { cardFor, segmentFor, toastFor } from './view'
@@ -82,6 +82,8 @@ type Watch = {
   placeHosts: Map<string, ProviderName>
   // Whether a /resume put another chat in place: its places are read at the next turn.
   isResumed: boolean
+  // Counts the chats this load has seen: work begun in one chat writes nothing into the next.
+  chat: number
   own: Status
   others: Status[]
 }
@@ -104,6 +106,7 @@ const watching = (): Watch => ({
   places: new Map(),
   placeHosts: new Map(),
   isResumed: false,
+  chat: 0,
   own: { kind: 'none' },
   others: [],
 })
@@ -163,8 +166,8 @@ async function announce($: EngineInterface, watch: Watch, status: Status): Promi
     for (const given of watch.toasted) if (given.startsWith(`${of}${key}:`)) watch.toasted.delete(given)
   }
   const toast = toastFor(status, await languageFor($))
-  const isOld = !watch.seen.has(key) && Date.parse(createdAt) < watch.since
-  watch.seen.add(key)
+  const isOld = !watch.seen.has(of + key) && Date.parse(createdAt) < watch.since
+  watch.seen.add(of + key)
   if (toast === undefined || watch.toasted.has(of + toast.key)) return
   watch.toasted.add(of + toast.key)
   if (!isOld) $.ui.toast(toast.text)
@@ -188,6 +191,7 @@ function hasEnded(last: Status | undefined, next: Status): boolean {
  */
 async function follow($: EngineInterface, watch: Watch): Promise<void> {
   if (watch.tracked.length === 0) return
+  const chat = watch.chat
   const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
   // Without an answer nothing is known to be gone: every place stays.
   const there = porcelain === undefined ? undefined : new Set(worktrees(porcelain).map(one => one.path))
@@ -212,6 +216,8 @@ async function follow($: EngineInterface, watch: Watch): Promise<void> {
     if (next.kind !== 'none' && !isFailure(next)) places.set(one.cwd, next)
     else if (last !== undefined && isFailure(next)) places.set(one.cwd, last)
   }
+  // A /clear or resume while it ran: what it found belongs to the chat that ended.
+  if (chat !== watch.chat) return
   watch.places = places
   if (gone.size > 0) {
     watch.tracked = watch.tracked.filter(one => !gone.has(one))
@@ -289,20 +295,31 @@ async function keep($: EngineInterface, watch: Watch): Promise<void> {
  * Remembers the worktrees a push named, from the Bash call's output. A branch checked out in no
  * worktree, or in the session's own directory, is the current branch's business, not a place.
  */
-async function learn($: EngineInterface, watch: Watch, result: unknown): Promise<void> {
+async function learn($: EngineInterface, watch: Watch, command: string, result: unknown): Promise<void> {
+  const chat = watch.chat
   const answer = record(result)
-  const branches = pushedBranches([text(answer?.stdout) ?? '', text(answer?.stderr) ?? ''].join('\n'))
-  if (branches.length === 0) return
+  const refs = pushedRefs([text(answer?.stdout) ?? '', text(answer?.stderr) ?? ''].join('\n'))
+  if (refs.length === 0) return
   const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
   if (porcelain === undefined) return
   // The checkout's root, as git worktree list names it: the session may sit in a subdirectory.
   const own = (await out($, ['git', 'rev-parse', '--show-toplevel'])) ?? (await $.session.cwd().catch(() => ''))
+  // A pushed HEAD is the branch checked out where the push ran, whatever the remote calls it.
+  const dir = pushDir(command)
+  const head = refs.some(one => one.from === 'HEAD')
+    ? await out($, ['git', 'rev-parse', '--abbrev-ref', 'HEAD'], dir === undefined ? {} : { cwd: dir })
+    : undefined
+  const branches = refs.map(one => (one.from === 'HEAD' ? (head !== undefined && head !== 'HEAD' ? head : one.to) : one.from))
   const now = await $.clock.now()
+  // A /clear or resume while it ran: the push belongs to the chat that ended.
+  if (chat !== watch.chat) return
   let isChanged = false
-  for (const branch of branches) {
+  for (const branch of new Set(branches)) {
     const cwd = worktreeOf(porcelain, branch)
     if (cwd === undefined || cwd === own) continue
     watch.tracked = [...watch.tracked.filter(one => one.cwd !== cwd), { cwd, branch, touched: now }].slice(-MAX_TRACKED)
+    // Its branch may track another remote than before: its host is looked up afresh.
+    watch.placeHosts.delete(cwd)
     isChanged = true
   }
   if (isChanged) await keep($, watch)
@@ -389,7 +406,7 @@ export const register: Register = on => {
       // hook, before the fetch it starts, so the Bash call returns at once.
       const { result } = done
       $.clock.after(0, () => {
-        learn($, watch, result)
+        learn($, watch, e.command, result)
           .catch(() => {})
           .finally(() => refresh($, watch, gate).catch(() => {}))
       })
@@ -405,6 +422,7 @@ export const register: Register = on => {
   // resumed chat's at its first turn.
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear' || e.reason === 'resume') {
+      watch.chat += 1
       watch.tracked = []
       watch.places = new Map()
       watch.placeHosts = new Map()

@@ -8,12 +8,45 @@ import { ANSI } from './joblog'
  * The Bash commands after which the branch or its checks may have changed: a checkout, switch or
  * push, also run in another directory through `git -C <path>`, and a new merge or pull request.
  */
-export const MOVES = /\bgit\s+(?:-C\s+(?:"[^"]*"|'[^']*'|\S+)\s+)*(?:checkout|switch|push)\b|\bglab\s+mr\s+create\b|\bgh\s+pr\s+create\b/
+export const MOVES = /\bgit\s+(?:-C\s+(?:"[^"]*"|'[^']*'|(?:\\\s|\S)+)\s+)*(?:checkout|switch|push)\b|\bglab\s+mr\s+create\b|\bgh\s+pr\s+create\b/
 
 // One ref line of `git push`: a flag (` `, `+`, `*`, `-`, `!`, `=`), the summary, then
 // `from -> to`. Only an update, a forced update or a new branch counts: a rejected, deleted or
 // up-to-date ref moved nothing, and a tag is no branch.
 const REF = /^\s*([ +*])\s*(?:\[new branch\]|[0-9a-f]+\.\.\.?[0-9a-f]+)\s+(\S+)\s+->\s+(\S+)/
+
+// One `-C <path>` argument: quoted, or with backslash-escaped spaces.
+const DIR_ARG = /-C\s+(?:"([^"]*)"|'([^']*)'|((?:\\\s|\S)+))/g
+// A git call that runs a checkout, switch or push in another directory.
+const IN_DIR = /\bgit\s+(?:-C\s+(?:"[^"]*"|'[^']*'|(?:\\\s|\S)+)\s+)+(?:checkout|switch|push)\b/
+
+/**
+ * The directory `git -C` ran a checkout, switch or push in; undefined without one. Only that git
+ * call's own `-C` counts, the last one when it names several.
+ */
+export function pushDir(command: string): string | undefined {
+  const call = IN_DIR.exec(command)?.[0]
+  const last = call === undefined ? undefined : [...call.matchAll(DIR_ARG)].at(-1)
+  if (last === undefined) return undefined
+
+  return last[1] ?? last[2] ?? last[3]?.replace(/\\(\s)/g, '$1')
+}
+
+/**
+ * Each ref a push moved as `from -> to`, in order: the local name and the remote's, `from` being
+ * `HEAD` where the push named no branch.
+ */
+export function pushedRefs(output: string): { from: string; to: string }[] {
+  const found: { from: string; to: string }[] = []
+  for (const line of output.replace(ANSI, '').split(/\r?\n|\r/)) {
+    const ref = REF.exec(line)
+    if (ref?.[2] !== undefined && ref[3] !== undefined && !found.some(one => one.from === ref[2] && one.to === ref[3])) {
+      found.push({ from: ref[2], to: ref[3] })
+    }
+  }
+
+  return found
+}
 
 /**
  * The local branches a push named (`from` of `from -> to`, so a renamed push finds its worktree;
@@ -22,10 +55,9 @@ const REF = /^\s*([ +*])\s*(?:\[new branch\]|[0-9a-f]+\.\.\.?[0-9a-f]+)\s+(\S+)\
  */
 export function pushedBranches(output: string): string[] {
   const found: string[] = []
-  for (const line of output.replace(ANSI, '').split(/\r?\n|\r/)) {
-    const ref = REF.exec(line)
-    const branch = ref?.[2] === 'HEAD' ? ref[3] : ref?.[2]
-    if (branch !== undefined && !found.includes(branch)) found.push(branch)
+  for (const { from, to } of pushedRefs(output)) {
+    const branch = from === 'HEAD' ? to : from
+    if (!found.includes(branch)) found.push(branch)
   }
 
   return found
