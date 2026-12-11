@@ -915,3 +915,12 @@ test('the tracked places stay across a session start', OWNED, async ($, on) => {
   await clock.settle()
   expect(placeFetches(runs)).toBe(before + 1)
 })
+
+test('the segment carries +1 for a tracked change beside the own one', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  const shown = segments(toasts).at(-1)
+  expect(shown?.text).toMatch(/^!12 ✓ .* \+1$/)
+  expect(shown?.card?.at(-1)).toEqual({ label: 'Außerdem', value: 'group/project !12 → main ◐' })
+})

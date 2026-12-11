@@ -72,8 +72,28 @@ function settledLook(phase: Exclude<Phase, 'none' | 'running'>, checks: Checks, 
   }
 }
 
-/** The segment for what a fetch found; undefined where there is nothing to show. */
-export function segmentFor(status: Status, nowMs: number, lang: Lang): Segment | undefined {
+/**
+ * The segment for what a fetch found, with ` +N` for the `more` changes beside it (pushed from
+ * other worktrees); undefined where there is nothing to show.
+ */
+export function segmentFor(status: Status, nowMs: number, lang: Lang, more = 0): Segment | undefined {
+  const one = segmentOf(status, nowMs, lang)
+  if (one === undefined || more <= 0) return one
+  const count: Part = { text: ` +${more}`, tone: 'dim' }
+  const parts = [...(one.parts ?? []), count]
+  const compact = [...(one.compact?.parts ?? []), count]
+
+  return {
+    ...one,
+    text: parts.map(part => part.text).join(''),
+    parts,
+    rich: [...(one.rich ?? []), count],
+    compact: { text: compact.map(part => part.text).join(''), parts: compact },
+  }
+}
+
+/** The segment for one change alone. */
+function segmentOf(status: Status, nowMs: number, lang: Lang): Segment | undefined {
   if (status.kind !== 'change') return undefined
   const t = texts(lang)
   const id: Part = { text: status.change.ref, tone: 'dim' }
@@ -137,11 +157,34 @@ const groupMark = (jobs: readonly Job[]) => {
   return '○'
 }
 
+// How far another change's checks are, in one mark.
+const PHASE_MARK: Record<Phase, string> = { running: '◐', failed: '✗', success: '✓', manual: '⏸', canceled: '○', none: '○' }
+
 /**
  * The card's rows in the Mods pane: the change with its repository (`owner/repo #12 Title`, a branch
- * tip `owner/repo main`), then its checks. Empty for a status without a change.
+ * tip `owner/repo main`), then its checks, then one row for each of the `others` beside it
+ * (`owner/repo !77 → rc ◐`). Empty for a status without a change.
  */
-export function cardFor(status: Status, nowMs: number, lang: Lang): CardRow[] {
+export function cardFor(status: Status, nowMs: number, lang: Lang, others: readonly Status[] = []): CardRow[] {
+  const t = texts(lang)
+  const also = others.flatMap(one =>
+    one.kind !== 'change'
+      ? []
+      : [
+          {
+            label: t.card.also,
+            value: [one.change.repo, one.change.ref, one.change.target === undefined ? '' : `→ ${one.change.target}`, PHASE_MARK[phaseOf(one.change.checks)]]
+              .filter(part => part !== '')
+              .join(' '),
+          },
+        ],
+  )
+
+  return [...cardOf(status, nowMs, lang), ...also]
+}
+
+/** The card's rows for one change alone. */
+function cardOf(status: Status, nowMs: number, lang: Lang): CardRow[] {
   if (status.kind !== 'change') return []
   const t = texts(lang)
   const { change, provider } = status

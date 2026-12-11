@@ -114,8 +114,8 @@ async function show($: EngineInterface, watch: Watch, gate: Gate): Promise<void>
   const now = await $.clock.now()
   const lang = await languageFor($)
   const { status } = watch
-  const segment = segmentFor(status, now, lang)
-  watch.shown = segment === undefined ? segment : { ...segment, card: cardFor(status, now, lang) }
+  const segment = segmentFor(status, now, lang, watch.others.length)
+  watch.shown = segment === undefined ? segment : { ...segment, card: cardFor(status, now, lang, watch.others) }
   await gate.publish(() => $.mods.isOn({ name: NAME }), () => $.mods.segment(watch.shown))
   $.ui.invalidate('ui.render')
 }
