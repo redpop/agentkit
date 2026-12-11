@@ -114,7 +114,8 @@ const engine = (on: On, { draft = '', isFilled = true, clipboard = true } = {}) 
   // A call in another directory is recorded and answered as `<cwd>|<line>`, then as the line alone.
   on('process.run', (_, e) => {
     const bare = e.argv.join(' ')
-    const line = e.cwd === undefined ? bare : `${e.cwd}|${bare}`
+    const cwd = e.init?.cwd
+    const line = cwd === undefined ? bare : `${cwd}|${bare}`
     runs.push(line)
     const answer =
       answers[line] ?? answers[bare] ?? REMOTE[bare] ?? (bare.startsWith('open ') ? {} : { exitCode: 1, stderr: 'unexpected call' })
@@ -809,7 +810,7 @@ test('glab mr list output tracks nothing', OWNED, async ($, on) => {
 test('a sixth place drops the oldest', OWNED, async ($, on) => {
   const { clock, kept, set } = engine(on)
   const places: [string, string][] = [1, 2, 3, 4, 5, 6].map(n => [`/Users/you/repo-${n}`, `b${n}`])
-  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees(...places) })
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees(...places), ...Object.assign({}, ...places.map(([path]) => inPlace(path, RUNNING))) })
   await start($)
   await clock.settle()
   for (const [path, branch] of places) {
@@ -822,7 +823,7 @@ test('a sixth place drops the oldest', OWNED, async ($, on) => {
 
 test('a push again of a tracked place keeps it once', OWNED, async ($, on) => {
   const { clock, kept, set } = engine(on)
-  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees([RELEASE, 'claude/release']) })
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees([RELEASE, 'claude/release']), ...inPlace(RELEASE, RUNNING) })
   await start($)
   await clock.settle()
   await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
@@ -831,4 +832,86 @@ test('a push again of a tracked place keeps it once', OWNED, async ($, on) => {
   await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
   await clock.settle()
   expect(tracked(kept)).toHaveLength(1)
+})
+
+// The answers of a GitLab fixture, given in the worktree `cwd` only.
+const inPlace = (cwd: string, answers: Record<string, Answer>): Record<string, Answer> =>
+  Object.fromEntries(Object.entries(answers).map(([line, answer]) => [`${cwd}|${line}`, answer]))
+const NO_MR = { [MRS]: { stdout: [] } }
+const BOTH = worktrees(['/', 'main'], [RELEASE, 'claude/release'])
+const followRelease = async ($: Engine, clock: { settle: () => Promise<void>; advance: (ms: number) => Promise<void> }) => {
+  await start($)
+  await clock.settle()
+  // Past the quiet time after the start's fetch, so the push fetches at once.
+  await clock.advance(5_000)
+  await bash($, `git -C ${RELEASE} push -u origin HEAD`, pushed('claude/release'))
+  await clock.settle()
+}
+const placeFetches = (runs: string[]) => runs.filter(line => line === `${RELEASE}|${MRS}`).length
+
+test('without an own change the tracked one shows', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(segments(toasts).at(-1)?.text).toBe('!12 4/7 3:17/~5m')
+})
+
+test('the own change shows first, before a tracked one', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(segments(toasts).at(-1)?.text).not.toContain('4/7')
+  expect(segments(toasts).at(-1)?.text).toContain('!12')
+})
+
+test('a tracked change that turns green toasts', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, SUCCESS) })
+  await clock.advance(15_000)
+  expect(plain(toasts)).toEqual(['Pipeline !12 grün (4:51)'])
+})
+
+test('a merged tracked change drops out', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(tracked(kept)).toHaveLength(1)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, NO_MR) })
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a removed worktree drops out without an error', OWNED, async ($, on) => {
+  const { clock, toasts, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  set({ ...NO_MR, [WORKTREES]: worktrees(['/', 'main']), ...inPlace(RELEASE, RUNNING) })
+  const before = placeFetches(runs)
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+  expect(placeFetches(runs)).toBe(before)
+  expect(plain(toasts)).toEqual([])
+})
+
+test('polling is fast while a tracked pipeline runs', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  const before = placeFetches(runs)
+  await clock.advance(15_000)
+  expect(placeFetches(runs)).toBe(before + 1)
+})
+
+test('the tracked places stay across a session start', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  const before = placeFetches(runs)
+  await start($)
+  await clock.settle()
+  expect(placeFetches(runs)).toBe(before + 1)
 })

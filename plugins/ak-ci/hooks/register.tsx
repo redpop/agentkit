@@ -72,8 +72,12 @@ type Watch = {
   lastEnded: number
   poll: Timer | undefined
   tick: Timer | undefined
-  // The worktrees this chat pushed from, newest last.
+  // The worktrees this chat pushed from, newest last; what each one's last answered fetch found,
+  // by its directory; the session directory's own; the changes beside the one shown, newest first.
   tracked: Tracked[]
+  places: Map<string, Status>
+  own: Status
+  others: Status[]
 }
 
 const watching = (): Watch => ({
@@ -91,6 +95,9 @@ const watching = (): Watch => ({
   poll: undefined,
   tick: undefined,
   tracked: [],
+  places: new Map(),
+  own: { kind: 'none' },
+  others: [],
 })
 
 const stop = (watch: Watch) => {
@@ -119,8 +126,9 @@ async function show($: EngineInterface, watch: Watch, gate: Gate): Promise<void>
  */
 function arm($: EngineInterface, watch: Watch, gate: Gate): void {
   stop(watch)
-  if (watch.status.kind !== 'change') return
-  const isRunning = phaseOf(watch.status.change.checks) === 'running'
+  const changes = [watch.status, ...watch.others].filter(one => one.kind === 'change')
+  if (changes.length === 0) return
+  const isRunning = changes.some(one => phaseOf(one.change.checks) === 'running')
   watch.poll = $.clock.after(isRunning ? FAST_MS : SLOW_MS, () => {
     refresh($, watch, gate).catch(() => {})
   })
@@ -136,8 +144,7 @@ function arm($: EngineInterface, watch: Watch, gate: Gate): void {
  * before the session started get none for the state they had at first sight. GitHub checks seen
  * running again (a re-run) may reach a state they had before: its toast comes again.
  */
-async function announce($: EngineInterface, watch: Watch): Promise<void> {
-  const { status } = watch
+async function announce($: EngineInterface, watch: Watch, status: Status): Promise<void> {
   if (status.kind !== 'change' || status.change.checks === undefined) return
   const { key, createdAt } = status.change.checks
   // GitHub only: a GitLab pipeline held at a manual job that runs and stops at the same job again
@@ -153,6 +160,47 @@ async function announce($: EngineInterface, watch: Watch): Promise<void> {
   if (!isOld) $.ui.toast(toast.text)
 }
 
+/**
+ * Fetches the change of each tracked place in its own directory. A place whose worktree is gone,
+ * or whose branch has no open change any more (merged, closed), is dropped; a fetch that failed
+ * keeps the place's last status. Asked one after another, so the host sees no burst.
+ */
+async function follow($: EngineInterface, watch: Watch): Promise<void> {
+  if (watch.tracked.length === 0) return
+  const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
+  // Without an answer nothing is known to be gone: every place stays.
+  const isThere = (one: Tracked) => porcelain === undefined || porcelain.split('\n').includes(`worktree ${one.cwd}`)
+  const kept: Tracked[] = []
+  for (const one of watch.tracked) {
+    if (!isThere(one)) continue
+    const place = { cwd: one.cwd }
+    const provider = await providerFor($, watch.hosts, place)
+    const next: Status = provider === undefined ? { kind: 'none' } : await fetchStatus($, provider, watch.estimates, place)
+    if (next.kind === 'none') continue
+    if (!(next.kind === 'unavailable' && next.reason === 'error')) watch.places.set(one.cwd, next)
+    kept.push(one)
+  }
+  for (const cwd of watch.places.keys()) if (!kept.some(one => one.cwd === cwd)) watch.places.delete(cwd)
+  if (kept.length !== watch.tracked.length) {
+    watch.tracked = kept
+    await keep($, watch)
+  }
+}
+
+/**
+ * The change the band shows and those beside it: the session directory's own first, else the
+ * tracked one pushed last. Only changes count as others: a place that cannot be read is not news.
+ */
+function choose(watch: Watch): void {
+  const tracked = [...watch.tracked]
+    .reverse()
+    .map(one => watch.places.get(one.cwd))
+    .filter((one): one is Status => one !== undefined && one.kind === 'change')
+  const changes = watch.own.kind === 'change' ? [watch.own, ...tracked] : tracked
+  watch.status = changes[0] ?? watch.own
+  watch.others = changes.slice(1)
+}
+
 /** Fetches the status and draws it; at most one fetch at a time, none right after another. */
 async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<void> {
   if (watch.inflight !== undefined) return watch.inflight
@@ -166,8 +214,10 @@ async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<vo
     const provider = await providerFor($, watch.hosts)
     watch.provider = provider
     const next: Status = provider === undefined ? { kind: 'none' } : await fetchStatus($, provider, watch.estimates)
+    await follow($, watch)
     watch.lastEnded = await $.clock.now()
-    if (next.kind === 'unavailable' && next.reason === 'error') {
+    const isFailed = next.kind === 'unavailable' && next.reason === 'error'
+    if (isFailed && watch.tracked.length === 0) {
       arm($, watch, gate)
       return
     }
@@ -175,8 +225,9 @@ async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<vo
       watch.isAuthToasted = true
       $.ui.toast(texts(await languageFor($)).noAuth(next.provider ?? provider))
     }
-    watch.status = next
-    await announce($, watch)
+    if (!isFailed) watch.own = next
+    choose(watch)
+    for (const status of [watch.status, ...watch.others]) await announce($, watch, status)
     await show($, watch, gate)
     arm($, watch, gate)
   })().finally(() => {
