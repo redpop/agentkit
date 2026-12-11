@@ -1,0 +1,66 @@
+import { expect, test } from 'claude-code/testing'
+
+import { MOVES, pushedBranches, worktreeOf } from '../hooks/track'
+
+test('MOVES matches git -C path push', () => {
+  expect(MOVES.test('git -C ../repo-release push -u origin HEAD')).toBe(true)
+  expect(MOVES.test('git push origin feat/login')).toBe(true)
+  expect(MOVES.test('glab mr create --fill')).toBe(true)
+  expect(MOVES.test('git log')).toBe(false)
+  expect(MOVES.test('glab mr list')).toBe(false)
+})
+
+test('pushedBranches reads every ref line', () => {
+  const output = [
+    'To gitlab.example.com:group/project.git',
+    '   1a2b3c4..5d6e7f8  a -> a',
+    ' * [new branch]      b -> b',
+    ' + 1a2b3c4...5d6e7f8 c -> c (forced update)',
+  ].join('\n')
+  expect(pushedBranches(output)).toEqual(['a', 'b', 'c'])
+})
+
+test('pushedBranches reads HEAD -> branch', () => {
+  expect(pushedBranches(' * [new branch]      HEAD -> claude/release')).toEqual(['claude/release'])
+})
+
+test('pushedBranches skips rejected and deleted refs', () => {
+  const output = [' ! [rejected]        a -> a (non-fast-forward)', ' - [deleted]         b'].join('\n')
+  expect(pushedBranches(output)).toEqual([])
+})
+
+test('pushedBranches ignores colour codes and carriage returns', () => {
+  const output = 'Writing objects:  50% (1/2)\rWriting objects: 100% (2/2), done.\n\x1b[32m * [new branch]      claude/release -> claude/release\x1b[0m'
+  expect(pushedBranches(output)).toEqual(['claude/release'])
+})
+
+test('pushedBranches names a branch once', () => {
+  expect(pushedBranches('   1a2b3c4..5d6e7f8  a -> a\n   1a2b3c4..5d6e7f8  a -> a')).toEqual(['a'])
+})
+
+test('pushedBranches finds nothing in other output', () => {
+  expect(pushedBranches('Everything up-to-date')).toEqual([])
+  expect(pushedBranches('')).toEqual([])
+})
+
+const PORCELAIN = [
+  'worktree /Users/you/repo',
+  'HEAD 1a2b3c4d',
+  'branch refs/heads/main',
+  '',
+  'worktree /Users/you/repo-release',
+  'HEAD 5d6e7f8a',
+  'branch refs/heads/claude/release',
+  '',
+  'worktree /Users/you/repo-detached',
+  'HEAD 9a8b7c6d',
+  'detached',
+  '',
+].join('\n')
+
+test('worktreeOf finds the directory of a branch', () => {
+  expect(worktreeOf(PORCELAIN, 'claude/release')).toBe('/Users/you/repo-release')
+  expect(worktreeOf(PORCELAIN, 'main')).toBe('/Users/you/repo')
+  expect(worktreeOf(PORCELAIN, 'unknown')).toBeUndefined()
+  expect(worktreeOf(PORCELAIN, 'detached')).toBeUndefined()
+})

@@ -14,6 +14,7 @@ import { providerFor } from './detect'
 import type { ProviderName, Status } from './model'
 import { phaseOf } from './model'
 import { fetchFailure, fetchStatus, openUrl } from './provider'
+import { MOVES } from './track'
 import type { Segment } from './view'
 import { cardFor, segmentFor, toastFor } from './view'
 
@@ -39,8 +40,6 @@ const TICK_MS = 5_000
 const AFTER_PUSH_MS = 10_000
 // Fetches closer than this to the last one are dropped: a prompt, its turn and a push come together.
 const QUIET_MS = 3_000
-// The Bash commands after which the branch or its checks may have changed.
-const MOVES = /\bgit\s+(?:checkout|switch|push)\b|\bglab\s+mr\s+create\b|\bgh\s+pr\s+create\b/
 
 // Publishes while ak-mods switches the mod and it is on; whether it is off. Both fail open.
 type Publish = (isOn: () => Promise<boolean>, send: () => Promise<void>) => Promise<void>
