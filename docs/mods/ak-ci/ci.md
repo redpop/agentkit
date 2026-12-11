@@ -49,12 +49,13 @@ chat pushes from another worktree of the same repository:
   branch checked out in a worktree other than the session's directory becomes a tracked place.
   `glab mr list`, `gh pr view` and other commands that only look start nothing.
 - Each tracked place is read in its own directory, exactly as above. The band shows the session
-  directory's own change first; without one, the change pushed last. The other changes add ` +N`
+  directory's own change first; without one, the change pushed last. The other changes add `+N`
   to the segment (`!12 ✓ 4:51 +1`), and the card lists each of them (`group/project !77 → rc ◐`).
   A toast comes for every change, not only the one shown.
 - `/ci-open`, `/ci-link` and `/ci-errors` act on the change the band shows.
 - A place drops out once its branch has no open change any more (merged or closed) or its worktree
-  is gone, removed with `git worktree remove` or deleted by hand. At most five are kept; a sixth drops the one pushed longest ago.
+  is gone, removed with `git worktree remove` or deleted by hand. At most five are kept; a sixth
+  drops the one pushed longest ago.
 - The places stay with the chat: `/resume` brings them back, `/clear` and a new chat start
   without any.
 
@@ -116,8 +117,8 @@ have no history and do not feed it. Without any history the estimate is left out
 ## Card
 
 The button is **open**, which opens the merge request or pull request the band shows in the
-browser (for a branch tip, the commit); after a failure it is **Get errors**. A press on the segment opens the
-Mods pane at this mod, whose card lists:
+browser (for a branch tip, the commit); after a failure it is **Get errors**. A press on the
+segment opens the Mods pane at this mod, whose card lists:
 
 - the change with its repository, `group/project !12 Title`, `owner/repo #12 Title`, or
   `owner/repo main` for a branch tip,
