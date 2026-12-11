@@ -4,7 +4,8 @@
 
 import type { EngineInterface } from 'claude-code'
 
-import { list, NOT_STARTED, record, Refused, text, TIMEOUT_MS } from '../cli'
+import { at, list, NOT_STARTED, record, Refused, text } from '../cli'
+import type { Place } from '../cli'
 import type { Raw } from '../cli'
 import type { Change, Checks, Job, Status } from '../model'
 import { isBlocking, meanMs, phaseOf } from '../model'
@@ -20,10 +21,10 @@ const NOT_GITLAB = /not a git repository|no git remote|none of the git remotes|c
  * What glab writes for an API path, and whether it was cut at the read limit; throws `Refused`
  * with the reason when it does not answer.
  */
-async function run($: EngineInterface, path: string): Promise<{ stdout: string; isCut: boolean }> {
+async function run($: EngineInterface, path: string, place: Place): Promise<{ stdout: string; isCut: boolean }> {
   let result
   try {
-    result = await $.process.run(['glab', 'api', path], { timeoutMs: TIMEOUT_MS })
+    result = await $.process.run(['glab', 'api', path], at(place))
   } catch (error) {
     throw new Refused(NOT_STARTED.test(String(error)) ? 'no-cli' : 'error')
   }
@@ -35,8 +36,8 @@ async function run($: EngineInterface, path: string): Promise<{ stdout: string; 
 }
 
 /** The JSON glab answers for an API path; throws `Refused` when there is none. */
-async function api($: EngineInterface, path: string): Promise<unknown> {
-  const { stdout } = await run($, path)
+async function api($: EngineInterface, path: string, place: Place): Promise<unknown> {
+  const { stdout } = await run($, path, place)
   try {
     return JSON.parse(stdout)
   } catch {
@@ -59,10 +60,10 @@ const job = (raw: Raw): Job => {
 }
 
 /** The jobs of a pipeline and its bridges to downstream pipelines, each bridge one job. */
-async function jobsOf($: EngineInterface, id: number): Promise<Job[]> {
+async function jobsOf($: EngineInterface, id: number, place: Place): Promise<Job[]> {
   const [jobs, bridges] = await Promise.all([
-    api($, `projects/:id/pipelines/${id}/jobs?per_page=100`),
-    api($, `projects/:id/pipelines/${id}/bridges?per_page=100`),
+    api($, `projects/:id/pipelines/${id}/jobs?per_page=100`, place),
+    api($, `projects/:id/pipelines/${id}/bridges?per_page=100`, place),
   ])
 
   // A bridge has no log of its own, with or without a downstream pipeline: its jobs have.
@@ -70,8 +71,8 @@ async function jobsOf($: EngineInterface, id: number): Promise<Job[]> {
 }
 
 /** The mean run of the project's last green pipelines, the head one left out; undefined without any. */
-async function estimateFor($: EngineInterface, head: number): Promise<number | undefined> {
-  const green = list(await api($, 'projects/:id/pipelines?status=success&per_page=5'))
+async function estimateFor($: EngineInterface, head: number, place: Place): Promise<number | undefined> {
+  const green = list(await api($, 'projects/:id/pipelines?status=success&per_page=5', place))
   const durations = green
     .filter(one => Number(one.id) !== head)
     .map(one => Date.parse(text(one.updated_at) ?? '') - Date.parse(text(one.created_at) ?? ''))
@@ -87,12 +88,12 @@ const repos = new Map<string, string>()
  * The project's display name, fetched once per working directory. One that fails is left empty,
  * not the status, and asked again next time.
  */
-async function repoOf($: EngineInterface): Promise<string> {
-  const cwd = await $.session.cwd().catch(() => '')
+async function repoOf($: EngineInterface, place: Place): Promise<string> {
+  const cwd = place.cwd ?? (await $.session.cwd().catch(() => ''))
   const known = repos.get(cwd)
   if (known !== undefined) return known
   try {
-    const name = text(record(await api($, 'projects/:id'))?.path_with_namespace)
+    const name = text(record(await api($, 'projects/:id', place))?.path_with_namespace)
     if (name === undefined) return ''
     repos.set(cwd, name)
 
@@ -106,11 +107,11 @@ async function repoOf($: EngineInterface): Promise<string> {
  * The open merge request whose source is the current branch, with its head pipeline and the
  * estimate. `estimates` keeps each pipeline's estimate across calls, so it is fetched once.
  */
-export async function fetchStatus($: EngineInterface, estimates: Map<string, number | undefined>): Promise<Status> {
+export async function fetchStatus($: EngineInterface, estimates: Map<string, number | undefined>, place: Place = {}): Promise<Status> {
   try {
-    const [first] = list(await api($, 'projects/:id/merge_requests?source_branch=:branch&state=opened&order_by=updated_at&per_page=1'))
+    const [first] = list(await api($, 'projects/:id/merge_requests?source_branch=:branch&state=opened&order_by=updated_at&per_page=1', place))
     if (first === undefined) return { kind: 'none' }
-    const [found, repo] = await Promise.all([api($, `projects/:id/merge_requests/${Number(first.iid)}`), repoOf($)])
+    const [found, repo] = await Promise.all([api($, `projects/:id/merge_requests/${Number(first.iid)}`, place), repoOf($, place)])
     const detail = record(found) ?? {}
     const iid = Number(detail.iid)
     const change: Change = {
@@ -142,8 +143,8 @@ export async function fetchStatus($: EngineInterface, estimates: Map<string, num
     // that fails leaves the estimate out and is asked again next time.
     const isEstimated = !estimates.has(key) && phaseOf(bare) === 'running'
     const [jobs, estimate] = await Promise.all([
-      jobsOf($, id),
-      isEstimated ? estimateFor($, id).then(ms => ({ ms }), () => undefined) : undefined,
+      jobsOf($, id, place),
+      isEstimated ? estimateFor($, id, place).then(ms => ({ ms }), () => undefined) : undefined,
     ])
     if (estimate !== undefined) estimates.set(key, estimate.ms)
     const checks: Checks = { ...bare, jobs }
@@ -159,21 +160,21 @@ export async function fetchStatus($: EngineInterface, estimates: Map<string, num
  * The job that failed the pipeline, with its log: a job of its own first; else a failed bridge's
  * downstream pipeline, one level down, and its first failed job. Undefined when glab hands none over.
  */
-export async function fetchFailure($: EngineInterface, checks: Checks): Promise<Failure | undefined> {
+export async function fetchFailure($: EngineInterface, checks: Checks, place: Place = {}): Promise<Failure | undefined> {
   try {
     const own = checks.jobs.find(one => isBlocking(one) && one.downstream === undefined)
     if (own !== undefined) {
-      const { stdout, isCut } = await run($, `projects/:id/jobs/${own.id}/trace`)
+      const { stdout, isCut } = await run($, `projects/:id/jobs/${own.id}/trace`, place)
 
       return { job: own, trace: stdout, isCut }
     }
     const downstream = checks.jobs.find(one => isBlocking(one) && one.downstream !== undefined)?.downstream
     if (downstream === undefined) return undefined
-    const failed = list(await api($, `projects/${downstream.project}/pipelines/${downstream.pipeline}/jobs?per_page=100`))
+    const failed = list(await api($, `projects/${downstream.project}/pipelines/${downstream.pipeline}/jobs?per_page=100`, place))
       .map(job)
       .find(isBlocking)
     if (failed === undefined) return undefined
-    const { stdout, isCut } = await run($, `projects/${downstream.project}/jobs/${failed.id}/trace`)
+    const { stdout, isCut } = await run($, `projects/${downstream.project}/jobs/${failed.id}/trace`, place)
 
     return { job: failed, trace: stdout, isCut }
   } catch {

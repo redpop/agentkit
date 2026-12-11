@@ -21,10 +21,10 @@ type Answer = { exitCode?: number; stdout?: unknown; stderr?: string } | 'missin
 // command line is recorded, with its options. A test's own `$` has no `process`: the module gets a
 // `$` of its own carrying the nouns it uses, in the working directory `cwd`.
 const host = (answers: Record<string, Answer> | ((line: string) => Answer), cwd = '/repo') => {
-  const calls: { line: string; timeoutMs?: number }[] = []
-  const run = async (argv: readonly string[], init?: { timeoutMs?: number }): Promise<ProcessRunResult> => {
+  const calls: { line: string; timeoutMs?: number; cwd?: string }[] = []
+  const run = async (argv: readonly string[], init?: { timeoutMs?: number; cwd?: string }): Promise<ProcessRunResult> => {
     const line = argv.join(' ')
-    calls.push({ line, timeoutMs: init?.timeoutMs })
+    calls.push({ line, timeoutMs: init?.timeoutMs, cwd: init?.cwd })
     const answer = typeof answers === 'function' ? answers(line) : (answers[line] ?? { exitCode: 1, stderr: 'unexpected call' })
     if (answer === 'missing') throw new Error(`spawn ${argv[0]} ENOENT`)
     if (answer === 'hanging') throw new Error(`process.run: ${argv[0]} still running after 10000 ms`)
@@ -548,4 +548,20 @@ test('plainLog reads the API log form too, and keeps a line without a time as it
 test('fetchFailure hands over the plain log', async () => {
   const { $ } = host({ 'gh run view --job 77 --log-failed': { stdout: `test\tStep\t${STAMP} ERROR: boom\n` } })
   expect(await fetchFailure($, 'github', checks([job({})]))).toEqual({ job: job({}), trace: 'ERROR: boom', isCut: false })
+})
+
+// A change pushed from another worktree is read there: gh resolves the repository and the branch from it.
+test('fetchStatus with a place runs every gh call there, for a PR', async () => {
+  const { $, calls } = host(RUNNING)
+  const status = await fetchStatus($, 'github', new Map(), { cwd: '/Users/you/repo-release' })
+  expect(status.kind).toBe('change')
+  expect(calls.every(call => call.cwd === '/Users/you/repo-release')).toBe(true)
+})
+
+test('fetchStatus with a place runs every gh and git call there, for a tip', async () => {
+  const { $, calls } = host(TIP)
+  const status = await fetchStatus($, 'github', new Map(), { cwd: '/Users/you/repo-release' })
+  expect(status.kind === 'change' ? status.change.ref : undefined).toBe('main')
+  expect(calls.some(call => call.line.startsWith('git '))).toBe(true)
+  expect(calls.every(call => call.cwd === '/Users/you/repo-release')).toBe(true)
 })
