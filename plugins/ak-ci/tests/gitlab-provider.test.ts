@@ -17,10 +17,10 @@ type Answer = { exitCode?: number; stdout?: unknown; stderr?: string; isCut?: bo
 // command line is recorded, with its options. A test's own `$` has no `process`: the module gets a
 // `$` of its own carrying the nouns it uses, in the working directory `cwd`.
 const host = (answers: Record<string, Answer> | (() => Answer), cwd = '/repo') => {
-  const calls: { line: string; timeoutMs?: number }[] = []
-  const run = async (argv: readonly string[], init?: { timeoutMs?: number }): Promise<ProcessRunResult> => {
+  const calls: { line: string; timeoutMs?: number; cwd?: string }[] = []
+  const run = async (argv: readonly string[], init?: { timeoutMs?: number; cwd?: string }): Promise<ProcessRunResult> => {
     const line = argv.join(' ')
-    calls.push({ line, timeoutMs: init?.timeoutMs })
+    calls.push({ line, timeoutMs: init?.timeoutMs, cwd: init?.cwd })
     const answer = typeof answers === 'function' ? answers() : (answers[line] ?? { exitCode: 1, stderr: 'unexpected call' })
     if (answer === 'missing') throw new Error('spawn glab ENOENT')
     if (answer === 'hanging') throw new Error('process.run: glab still running after 10000 ms')
@@ -244,4 +244,20 @@ test('a merge request opens in the browser', async () => {
   const { $, calls } = host({ 'open https://gitlab.example.com/group/project/-/merge_requests/12': {} })
   await openUrl($, 'https://gitlab.example.com/group/project/-/merge_requests/12')
   expect(calls.map(call => call.line)).toEqual(['open https://gitlab.example.com/group/project/-/merge_requests/12'])
+})
+
+// A change pushed from another worktree is read there: glab resolves `:id` and `:branch` from it.
+test('fetchStatus with a place runs every glab call there', async () => {
+  const { $, calls } = host(RUNNING)
+  const status = await fetchStatus($, 'gitlab', new Map(), { cwd: '/Users/you/repo-release' })
+  expect(status.kind).toBe('change')
+  expect(calls.length).toBeGreaterThan(0)
+  expect(calls.every(call => call.cwd === '/Users/you/repo-release')).toBe(true)
+})
+
+test('fetchFailure with a place reads the log there', async () => {
+  const { $, calls } = host({ 'glab api projects/:id/jobs/2/trace': { stdout: 'boom' } })
+  const checks: Checks = { key: '4711', status: 'failed', webUrl: '', createdAt: '', jobs: [{ id: 2, name: 'test:unit', group: 'test', status: 'failed', allowFailure: false, hasLog: true }] }
+  await fetchFailure($, 'gitlab', checks, { cwd: '/Users/you/repo-release' })
+  expect(calls.map(call => call.cwd)).toEqual(['/Users/you/repo-release'])
 })

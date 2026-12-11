@@ -1,9 +1,11 @@
-// What the mod asks of a host, whichever it is: the status of the current branch's change, and the
+// What the mod asks of a host, whichever it is: the status of a checkout's branch's change (the session's own or a
+// worktree's, by `Place`), and the
 // job that failed its checks with the log. Each host answers in `providers/` through its own CLI.
 
 import type { EngineInterface } from 'claude-code'
 
 import { TIMEOUT_MS } from './cli'
+import type { Place } from './cli'
 import type { Checks, Job, ProviderName, Status } from './model'
 import { fetchFailure as githubFailure, fetchStatus as githubStatus } from './providers/github'
 import { fetchFailure as gitlabFailure, fetchStatus as gitlabStatus } from './providers/gitlab'
@@ -26,24 +28,25 @@ export async function fetchStatus(
   $: EngineInterface,
   provider: ProviderName,
   estimates: Map<string, number | undefined>,
+  place: Place = {},
 ): Promise<Status> {
   switch (provider) {
     case 'gitlab':
-      return gitlabStatus($, estimates)
+      return gitlabStatus($, estimates, place)
     case 'github':
-      return githubStatus($, estimates)
+      return githubStatus($, estimates, place)
   }
 }
 
 /**
  * The failed job with its log from the host `provider` names; undefined when its CLI hands none over.
  */
-export async function fetchFailure($: EngineInterface, provider: ProviderName, checks: Checks): Promise<Failure | undefined> {
+export async function fetchFailure($: EngineInterface, provider: ProviderName, checks: Checks, place: Place = {}): Promise<Failure | undefined> {
   switch (provider) {
     case 'gitlab':
-      return gitlabFailure($, checks)
+      return gitlabFailure($, checks, place)
     case 'github':
-      return githubFailure($, checks)
+      return githubFailure($, checks, place)
   }
 }
 

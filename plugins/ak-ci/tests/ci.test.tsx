@@ -109,11 +109,20 @@ const engine = (on: On, { draft = '', isFilled = true, clipboard = true } = {}) 
   const fills: { text: string; mode?: string }[] = []
   const runs: string[] = []
   const copied: string[] = []
+  const kept: { value?: { cwd: string; branch: string; touched: number }[]; lasts?: string } = {}
+  const holds = new Map<string, Promise<void>>()
   let answers: Record<string, Answer> = {}
-  on('process.run', (_, e) => {
-    const line = e.argv.join(' ')
+  // A call in another directory is recorded and answered as `<cwd>|<line>`, then as the line alone.
+  on('process.run', async (_, e) => {
+    const bare = e.argv.join(' ')
+    const cwd = e.init?.cwd
+    const line = cwd === undefined ? bare : `${cwd}|${bare}`
     runs.push(line)
-    const answer = answers[line] ?? REMOTE[line] ?? (line.startsWith('open ') ? {} : { exitCode: 1, stderr: 'unexpected call' })
+    // A call the test holds answers only once the test lets it go.
+    const held = holds.get(line)
+    if (held !== undefined) await held
+    const answer =
+      answers[line] ?? answers[bare] ?? REMOTE[bare] ?? (bare.startsWith('open ') ? {} : { exitCode: 1, stderr: 'unexpected call' })
 
     return {
       value: {
@@ -143,18 +152,36 @@ const engine = (on: On, { draft = '', isFilled = true, clipboard = true } = {}) 
     return { isFilled }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.cwd', () => ({ value: '/' }))
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
   on('command.register', (_, e) => ({ value: { command: e.name } }))
   on('turn.complete', () => ({ text: 'hi' }))
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  on('tool.call', () => ({ result: 'ok' }))
+  on('tool.call', () => ({ result: output }))
+  // The places the mod keeps, as it last wrote them, and whether it keeps them with the chat.
+  on('state.set', { plugin: 'ak-ci', key: 'tracked' }, async ($, e, next) => {
+    kept.value = e.value
+    kept.lasts = e.lasts
+    return next(e)
+  })
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
 
     return <Text>engine</Text>
   })
 
-  return { clock, toasts, fills, runs, copied, set: (next: Record<string, Answer>) => (answers = next) }
+  // Holds every call of `line` until the returned function lets it go.
+  const hold = (line: string) => {
+    let release = () => {}
+    holds.set(line, new Promise<void>(resolve => (release = resolve)))
+
+    return () => {
+      holds.delete(line)
+      release()
+    }
+  }
+
+  return { clock, toasts, fills, runs, copied, kept, hold, set: (next: Record<string, Answer>) => (answers = next) }
 }
 
 type Segment = Parameters<EngineInterface['mods']['segment']>[0]
@@ -218,7 +245,16 @@ const turn = ($: Engine, agentId?: string) =>
   $.turn.complete({ turnId: 'T1', reason: 'answer', answer: 'hi', durationMs: 1, isAborted: false, ...(agentId ? { agentId } : {}) })
 const run = ($: Engine, command: string, args = '') =>
   $.command.run({ command, args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
-const bash = ($: Engine, command: string) => $.tool.call({ tool: 'Bash', command })
+// What the next Bash call answers: Bash's record, git writing its ref lines to stderr.
+let output: unknown = 'ok'
+const bash = async ($: Engine, command: string, result?: { stdout?: string; stderr?: string }) => {
+  output = result === undefined ? 'ok' : { stdout: result.stdout ?? '', stderr: result.stderr ?? '' }
+  try {
+    return await $.tool.call({ tool: 'Bash', command })
+  } finally {
+    output = 'ok'
+  }
+}
 const standIn = ($: Engine, args: 'on' | 'off') => run($, 'stand-in', args)
 // The fetches made: the first call of each.
 const fetches = (runs: string[], call = MRS) => runs.filter(line => line === call).length
@@ -732,4 +768,385 @@ test('without ak-mods the own band draws a tone on the desktop app in the standa
   await start($)
   await clock.settle()
   expect(await failedMark($)).toMatchObject({ props: { color: '#db4c46', bold: true } })
+})
+
+// A coordinator chat on main pushes a branch checked out in another worktree of the repository.
+const RELEASE = '/Users/you/repo-release'
+const WORKTREES = 'git worktree list --porcelain'
+const worktrees = (...places: [string, string][]) => ({
+  stdout: places.map(([path, branch]) => `worktree ${path}\nHEAD 1a2b3c4d\nbranch refs/heads/${branch}\n`).join('\n'),
+})
+const pushed = (branch: string) => ({ stderr: `To gitlab.example.com:group/project.git\n * [new branch]      ${branch} -> ${branch}\n` })
+const tracked = (kept: { value?: { cwd: string; branch: string }[] }) => kept.value ?? []
+
+test('a push from another worktree tracks it', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees(['/', 'main'], [RELEASE, 'claude/release']) })
+  await start($)
+  await clock.settle()
+  await bash($, `git -C ${RELEASE} push -u origin HEAD`, pushed('claude/release'))
+  await clock.settle()
+  expect(tracked(kept).map(({ cwd, branch }) => ({ cwd, branch }))).toEqual([{ cwd: RELEASE, branch: 'claude/release' }])
+  expect(kept.lasts).toBe('transcript')
+})
+
+test('a push of the own branch tracks nothing', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees(['/', 'feat/login']) })
+  await start($)
+  await clock.settle()
+  await bash($, 'git push origin feat/login', pushed('feat/login'))
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a push without output tracks nothing', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees([RELEASE, 'claude/release']) })
+  await start($)
+  await clock.settle()
+  await bash($, 'git push origin claude/release')
+  await clock.settle()
+  expect(runs).not.toContain(WORKTREES)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('glab mr list output tracks nothing', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees([RELEASE, 'claude/release']) })
+  await start($)
+  await clock.settle()
+  await bash($, 'glab mr list', pushed('claude/release'))
+  await clock.settle()
+  expect(runs).not.toContain(WORKTREES)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a sixth place drops the oldest', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  const places: [string, string][] = [1, 2, 3, 4, 5, 6].map(n => [`/Users/you/repo-${n}`, `b${n}`])
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees(...places), ...Object.assign({}, ...places.map(([path]) => inPlace(path, RUNNING))) })
+  await start($)
+  await clock.settle()
+  for (const [path, branch] of places) {
+    await bash($, `git -C ${path} push`, pushed(branch))
+    await clock.settle()
+    await clock.advance(5_000)
+  }
+  expect(tracked(kept).map(one => one.branch).sort()).toEqual(['b2', 'b3', 'b4', 'b5', 'b6'])
+})
+
+test('a push again of a tracked place keeps it once', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({ [MRS]: { stdout: [] }, [WORKTREES]: worktrees([RELEASE, 'claude/release']), ...inPlace(RELEASE, RUNNING) })
+  await start($)
+  await clock.settle()
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  await clock.advance(5_000)
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  expect(tracked(kept)).toHaveLength(1)
+})
+
+// The answers of a GitLab fixture, given in the worktree `cwd` only.
+const inPlace = (cwd: string, answers: Record<string, Answer>): Record<string, Answer> =>
+  Object.fromEntries(Object.entries(answers).map(([line, answer]) => [`${cwd}|${line}`, answer]))
+const NO_MR = { [MRS]: { stdout: [] } }
+const BOTH = worktrees(['/', 'main'], [RELEASE, 'claude/release'])
+const followRelease = async ($: Engine, clock: { settle: () => Promise<void>; advance: (ms: number) => Promise<void> }) => {
+  await start($)
+  await clock.settle()
+  // Past the quiet time after the start's fetch, so the push fetches at once.
+  await clock.advance(5_000)
+  await bash($, `git -C ${RELEASE} push -u origin HEAD`, pushed('claude/release'))
+  await clock.settle()
+}
+const placeFetches = (runs: string[]) => runs.filter(line => line === `${RELEASE}|${MRS}`).length
+
+test('without an own change the tracked one shows', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(segments(toasts).at(-1)?.text).toBe('!12 4/7 3:17/~5m')
+})
+
+test('the own change shows first, before a tracked one', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(segments(toasts).at(-1)?.text).not.toContain('4/7')
+  expect(segments(toasts).at(-1)?.text).toContain('!12')
+})
+
+test('a tracked change that turns green toasts', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, SUCCESS) })
+  await clock.advance(15_000)
+  expect(plain(toasts)).toEqual(['Pipeline !12 grün (4:51)'])
+})
+
+test('a merged tracked change drops out', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(tracked(kept)).toHaveLength(1)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, NO_MR) })
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a removed worktree drops out without an error', OWNED, async ($, on) => {
+  const { clock, toasts, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  set({ ...NO_MR, [WORKTREES]: worktrees(['/', 'main']), ...inPlace(RELEASE, RUNNING) })
+  const before = placeFetches(runs)
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+  expect(placeFetches(runs)).toBe(before)
+  expect(plain(toasts)).toEqual([])
+})
+
+test('polling is fast while a tracked pipeline runs', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  const before = placeFetches(runs)
+  await clock.advance(15_000)
+  expect(placeFetches(runs)).toBe(before + 1)
+})
+
+test('the tracked places stay across a session start', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  const before = placeFetches(runs)
+  await start($)
+  await clock.settle()
+  expect(placeFetches(runs)).toBe(before + 1)
+})
+
+test('the segment carries +1 for a tracked change beside the own one', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  const shown = segments(toasts).at(-1)
+  expect(shown?.text).toMatch(/^!12 ✓ .* \+1$/)
+  expect(shown?.card?.at(-1)).toEqual({ label: 'Außerdem', value: 'group/project !12 → main ◐' })
+})
+
+test('a push during a running fetch keeps the new place', OWNED, async ($, on) => {
+  const { clock, kept, hold, set } = engine(on)
+  const OTHER = '/Users/you/repo-hotfix'
+  const three = worktrees(['/', 'main'], [RELEASE, 'claude/release'], [OTHER, 'claude/hotfix'])
+  set({ ...NO_MR, [WORKTREES]: three, ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  await followRelease($, clock)
+  const release = hold(`${RELEASE}|${MRS}`)
+  await clock.advance(15_000)
+  await bash($, `git -C ${OTHER} push`, pushed('claude/hotfix'))
+  await clock.settle()
+  release()
+  await clock.settle()
+  expect(tracked(kept).map(one => one.branch).sort()).toEqual(['claude/hotfix', 'claude/release'])
+})
+
+test('a push of the own branch from a subdirectory tracks nothing', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({
+    ...NO_MR,
+    'git rev-parse --show-toplevel': { stdout: '/Users/you/repo\n' },
+    [WORKTREES]: worktrees(['/Users/you/repo', 'feat/login']),
+  })
+  await start($)
+  await clock.settle()
+  await bash($, 'git push origin feat/login', pushed('feat/login'))
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a worktree deleted without git drops out', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  const prunable = { stdout: `${BOTH.stdout}\n`.replace(`branch refs/heads/claude/release\n`, `branch refs/heads/claude/release\nprunable gitdir file points to non-existent location\n`) }
+  set({ ...NO_MR, [WORKTREES]: prunable, ...inPlace(RELEASE, RUNNING) })
+  const before = placeFetches(runs)
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+  expect(placeFetches(runs)).toBe(before)
+})
+
+test('a place pushed before its merge request exists stays and shows it later', OWNED, async ($, on) => {
+  const { clock, toasts, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, NO_MR) })
+  await followRelease($, clock)
+  expect(tracked(kept)).toHaveLength(1)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await bash($, `cd ${RELEASE} && glab mr create --fill`)
+  // Looked at again once the host had time to attach the pipeline.
+  await clock.advance(10_000)
+  expect(segments(toasts).at(-1)?.text).toMatch(/^!12 4\/7/)
+})
+
+test('a tracked pull request that merges drops out, though its tip has checks', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, github(GH_RUNNING)) })
+  await followRelease($, clock)
+  expect(tracked(kept)).toHaveLength(1)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, github(GH_SUCCESS, { isTip: true })) })
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a place pushed again while a fetch found it gone stays', OWNED, async ($, on) => {
+  const { clock, kept, hold, set } = engine(on)
+  const OTHER = '/Users/you/repo-hotfix'
+  const all = worktrees(['/', 'main'], [RELEASE, 'claude/release'], [OTHER, 'claude/hotfix'])
+  set({ ...NO_MR, [WORKTREES]: all, ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  await followRelease($, clock)
+  await bash($, `git -C ${OTHER} push`, pushed('claude/hotfix'))
+  await clock.settle()
+  await clock.advance(30_000)
+  // The next fetch finds the release worktree gone, then waits on the hotfix one.
+  set({ ...NO_MR, [WORKTREES]: worktrees(['/', 'main'], [OTHER, 'claude/hotfix']), ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  const release = hold(`${OTHER}|${MRS}`)
+  await clock.advance(15_000)
+  // Meanwhile the release worktree is back and pushed again.
+  set({ ...NO_MR, [WORKTREES]: all, ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  release()
+  await clock.settle()
+  expect(tracked(kept).map(one => one.branch).sort()).toEqual(['claude/hotfix', 'claude/release'])
+})
+
+test('the last place gone during a failed own fetch leaves the band', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(segments(toasts).at(-1)?.text).toMatch(/^!12/)
+  set({ [MRS]: { exitCode: 1, stderr: 'connection reset' }, [WORKTREES]: worktrees(['/', 'main']) })
+  await clock.advance(15_000)
+  expect(segments(toasts).at(-1)).toBeUndefined()
+})
+
+// The same fixture as merge request !77: another change on the very same pipeline.
+const asMr77 = (answers: Record<string, Answer>): Record<string, Answer> => {
+  const detail = answers[MR] as { stdout: Record<string, unknown> }
+  const { [MR]: _, ...rest } = answers
+
+  return { ...rest, [MRS]: { stdout: [{ iid: 77 }] }, 'glab api projects/:id/merge_requests/77': { stdout: { ...detail.stdout, iid: 77 } } }
+}
+
+test('two changes on the same pipeline each toast when green', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...RUNNING, [WORKTREES]: BOTH, ...inPlace(RELEASE, asMr77(RUNNING)) })
+  await followRelease($, clock)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, asMr77(SUCCESS)) })
+  await clock.advance(15_000)
+  expect(plain(toasts).sort()).toEqual(['Pipeline !12 grün (4:51)', 'Pipeline !77 grün (4:51)'])
+})
+
+test('a /clear drops the tracked places', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await $.session.end({ reason: 'clear', sessionId: 'S1', resume: { id: 'S2' } } as never)
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+  await clock.advance(30_000)
+  const before = placeFetches(runs)
+  await turn($)
+  await clock.settle()
+  expect(placeFetches(runs)).toBe(before)
+})
+
+test('switched off a push learns nothing', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await start($)
+  await clock.settle()
+  await standIn($, 'off')
+  await clock.settle()
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  expect(runs).not.toContain(WORKTREES)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a worktree is asked for its own host once', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  expect(runs.filter(line => line === `${RELEASE}|git remote`)).toHaveLength(1)
+})
+
+test('two changes on a pipeline settled before the session toast nothing', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, asMr77(SUCCESS)) })
+  await followRelease($, clock)
+  await clock.advance(150_000)
+  expect(plain(toasts)).toEqual([])
+})
+
+test('a new push from a tracked worktree asks for its host again', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  await clock.advance(15_000)
+  expect(runs.filter(line => line === `${RELEASE}|git remote`)).toHaveLength(2)
+})
+
+test('a push that a /clear overtakes learns nothing', OWNED, async ($, on) => {
+  const { clock, kept, hold, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await start($)
+  await clock.settle()
+  await clock.advance(5_000)
+  const release = hold(WORKTREES)
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  await $.session.end({ reason: 'clear', sessionId: 'S1', resume: { id: 'S2' } } as never)
+  release()
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a fetch that a /clear overtakes shows no place afterwards', OWNED, async ($, on) => {
+  const { clock, toasts, kept, hold, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  const release = hold(`${RELEASE}|${MRS}`)
+  await clock.advance(15_000)
+  await $.session.end({ reason: 'clear', sessionId: 'S1', resume: { id: 'S2' } } as never)
+  release()
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+  expect(segments(toasts).at(-1)).toBeUndefined()
+})
+
+test('a HEAD push under another name finds the worktree of the pushed HEAD', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  const INTEGRATION = '/Users/you/repo-integration'
+  set({
+    ...NO_MR,
+    [WORKTREES]: worktrees(['/', 'main'], [RELEASE, 'claude/release'], [INTEGRATION, 'integration']),
+    [`${RELEASE}|git rev-parse --abbrev-ref HEAD`]: { stdout: 'claude/release\n' },
+    ...inPlace(RELEASE, RUNNING),
+  })
+  await start($)
+  await clock.settle()
+  await clock.advance(5_000)
+  await bash($, `git -C ${RELEASE} push origin HEAD:integration`, { stderr: ' * [new branch]      HEAD -> integration\n' })
+  await clock.settle()
+  expect(tracked(kept).map(one => one.cwd)).toEqual([RELEASE])
 })

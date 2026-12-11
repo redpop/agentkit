@@ -299,3 +299,33 @@ test('a pull request without checks says so in GitHub’s word', () => {
   expect(segmentFor(onGithub(pr()), NOW, 'en')?.text).toBe('#12 no checks')
   expect(segmentFor(onGithub(pr()), NOW, 'de')?.text).toBe('#12 keine Checks')
 })
+
+// A change pushed from another worktree, beside the one shown.
+const other = (ref: string, head: Checks): Status => ({
+  kind: 'change',
+  provider: 'gitlab',
+  change: { ...mr(head), ref, number: Number(ref.slice(1)), repo: 'group/project', target: 'rc' },
+})
+
+test('segmentFor appends +N dimmed for the other changes', () => {
+  const now = segmentFor(of(mr(pipeline('running', RUNNING))), NOW, 'de', 2)
+  expect(now?.text).toBe('!12 4/7 3:12 +2')
+  expect(now?.parts?.at(-1)).toEqual({ text: ' +2', tone: 'dim' })
+  expect(now?.rich?.at(-1)).toEqual({ text: ' +2', tone: 'dim' })
+  expect(now?.compact?.text).toBe('!12 4/7 +2')
+})
+
+test('segmentFor without others is unchanged', () => {
+  const status = of(mr(pipeline('running', RUNNING)))
+  expect(segmentFor(status, NOW, 'de', 0)).toEqual(segmentFor(status, NOW, 'de'))
+})
+
+test('cardFor lists the other changes after the shown one', () => {
+  const others = [other('!77', pipeline('running', RUNNING)), other('!78', pipeline('failed', FAILED, 168_000))]
+  const rows = cardFor(of(mr(pipeline('success', GREEN, 291_000))), NOW, 'de', others)
+  expect(rows.slice(-2)).toEqual([
+    { label: 'Außerdem', value: 'group/project !77 → rc ◐' },
+    { label: 'Außerdem', value: 'group/project !78 → rc ✗' },
+  ])
+  expect(cardFor(of(mr(pipeline('success', GREEN, 291_000))), NOW, 'en', others.slice(0, 1)).at(-1)?.label).toBe('Also')
+})

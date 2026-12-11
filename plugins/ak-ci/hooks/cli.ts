@@ -12,6 +12,18 @@ export const TIMEOUT_MS = 10_000
 // running at the timeout, which a slow network causes and the next fetch may not.
 export const NOT_STARTED = /ENOENT|not found|no such file/i
 
+/**
+ * Where a call runs: a worktree the chat pushed from, or the session's own directory when `cwd`
+ * is absent.
+ */
+export type Place = { cwd?: string }
+
+/** The options of every call the mod makes: the timeout, and the directory `place` names. */
+export const at = (place: Place): { timeoutMs: number; cwd?: string } => ({
+  timeoutMs: TIMEOUT_MS,
+  ...(place.cwd === undefined ? {} : { cwd: place.cwd }),
+})
+
 /** A call that did not answer: why, as the segment reports it. */
 export class Refused extends Error {
   constructor(readonly reason: Unavailable) {
@@ -22,9 +34,9 @@ export class Refused extends Error {
 // Function declarations, not arrows: past an import the hooks loader follows `$` only into those.
 
 /** What a command writes to stdout, trimmed; undefined when it exits non-zero or cannot start. */
-export async function out($: EngineInterface, argv: string[]): Promise<string | undefined> {
+export async function out($: EngineInterface, argv: string[], place: Place = {}): Promise<string | undefined> {
   try {
-    const result = await $.process.run(argv, { timeoutMs: TIMEOUT_MS })
+    const result = await $.process.run(argv, at(place))
 
     return result.exitCode === 0 ? result.stdout.trim() : undefined
   } catch {

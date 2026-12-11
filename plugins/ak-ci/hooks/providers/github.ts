@@ -6,7 +6,8 @@
 
 import type { EngineInterface, ProcessRunResult } from 'claude-code'
 
-import { list, NOT_STARTED, out, record, Refused, text, TIMEOUT_MS } from '../cli'
+import { at, list, NOT_STARTED, out, record, Refused, text } from '../cli'
+import type { Place } from '../cli'
 import type { Raw } from '../cli'
 import { trackedBranch } from '../detect'
 import type { Change, Checks, Job, Status, Unavailable } from '../model'
@@ -62,9 +63,9 @@ export function aggregate(jobs: readonly Job[]): string {
 // Function declarations, not arrows: past an import the hooks loader follows `$` only into those.
 
 /** What gh answers for `argv`, whatever its exit code; throws `Refused` when it does not run. */
-async function run($: EngineInterface, argv: string[]): Promise<ProcessRunResult> {
+async function run($: EngineInterface, argv: string[], place: Place): Promise<ProcessRunResult> {
   try {
-    return await $.process.run(['gh', ...argv], { timeoutMs: TIMEOUT_MS })
+    return await $.process.run(['gh', ...argv], at(place))
   } catch (error) {
     throw new Refused(NOT_STARTED.test(String(error)) ? 'no-cli' : 'error')
   }
@@ -76,8 +77,8 @@ function refusal(result: ProcessRunResult): Unavailable {
 }
 
 /** The JSON gh answers for `argv`; throws `Refused` when there is none. */
-async function json($: EngineInterface, argv: string[]): Promise<unknown> {
-  const result = await run($, argv)
+async function json($: EngineInterface, argv: string[], place: Place): Promise<unknown> {
+  const result = await run($, argv, place)
   if (result.exitCode !== 0) throw new Refused(refusal(result))
   try {
     return JSON.parse(result.stdout)
@@ -90,8 +91,8 @@ async function json($: EngineInterface, argv: string[]): Promise<unknown> {
 class NoCommit extends Error {}
 
 /** The JSON gh answers for an API path; throws `Refused` when there is none, `NoCommit` for a missing commit. */
-async function api($: EngineInterface, path: string): Promise<unknown> {
-  const result = await run($, ['api', path])
+async function api($: EngineInterface, path: string, place: Place): Promise<unknown> {
+  const result = await run($, ['api', path], place)
   if (result.exitCode !== 0) {
     if (/\/commits\//.test(path) && NO_COMMIT.test(result.stderr)) throw new NoCommit()
     throw new Refused(refusal(result))
@@ -104,8 +105,8 @@ async function api($: EngineInterface, path: string): Promise<unknown> {
 }
 
 /** The branch's latest pull request; undefined when it has none. */
-async function pullRequest($: EngineInterface): Promise<Raw | undefined> {
-  const result = await run($, ['pr', 'view', '--json', 'number,title,url,baseRefName,isDraft,headRefOid,state'])
+async function pullRequest($: EngineInterface, place: Place): Promise<Raw | undefined> {
+  const result = await run($, ['pr', 'view', '--json', 'number,title,url,baseRefName,isDraft,headRefOid,state'], place)
   if (result.exitCode !== 0) {
     if (NO_PR.test(result.stderr)) return undefined
     throw new Refused(refusal(result))
@@ -124,12 +125,12 @@ const repos = new Map<string, { name: string; url: string }>()
  * The repository's display name and page, fetched once per working directory. One that fails is
  * left empty, not the status, and asked again next time.
  */
-async function repoOf($: EngineInterface): Promise<{ name: string; url: string }> {
-  const cwd = await $.session.cwd().catch(() => '')
+async function repoOf($: EngineInterface, place: Place): Promise<{ name: string; url: string }> {
+  const cwd = place.cwd ?? (await $.session.cwd().catch(() => ''))
   const known = repos.get(cwd)
   if (known !== undefined) return known
   try {
-    const found = record(await json($, ['repo', 'view', '--json', 'nameWithOwner,url']))
+    const found = record(await json($, ['repo', 'view', '--json', 'nameWithOwner,url'], place))
     const name = text(found?.nameWithOwner)
     const url = text(found?.url)
     if (name === undefined || url === undefined) return { name: '', url: '' }
@@ -149,13 +150,13 @@ const workflows = new Map<number, string>()
  * Learns the workflow names of the suites among `runs` not known yet, in one call for the commit.
  * One that fails leaves them unknown, not the status, and asks again next time.
  */
-async function learnWorkflows($: EngineInterface, sha: string, runs: readonly Raw[]): Promise<void> {
+async function learnWorkflows($: EngineInterface, sha: string, runs: readonly Raw[], place: Place): Promise<void> {
   // A suite without a finite id is skipped, or it would be asked again on every fetch.
   const suiteOf = (one: Raw) => Number(record(one.check_suite)?.id)
   const unknown = runs.some(one => text(record(one.app)?.slug) === ACTIONS && Number.isFinite(suiteOf(one)) && !workflows.has(suiteOf(one)))
   if (!unknown) return
   try {
-    const found = record(await api($, `repos/{owner}/{repo}/actions/runs?head_sha=${sha}&per_page=100`))
+    const found = record(await api($, `repos/{owner}/{repo}/actions/runs?head_sha=${sha}&per_page=100`, place))
     for (const one of list(found?.workflow_runs)) {
       const name = text(one.name)
       if (name !== undefined && Number.isFinite(Number(one.check_suite_id))) workflows.set(Number(one.check_suite_id), name)
@@ -198,15 +199,15 @@ const times = (values: (string | undefined)[]): string[] => values.filter((one):
  * The checks of commit `sha`: its check runs, then its commit statuses; undefined when it has
  * neither. Their `webUrl` is left to the caller, which knows the page they show on.
  */
-async function checksOf($: EngineInterface, sha: string): Promise<Omit<Checks, 'webUrl'> | undefined> {
+async function checksOf($: EngineInterface, sha: string, place: Place): Promise<Omit<Checks, 'webUrl'> | undefined> {
   const [runsFound, statusesFound] = await Promise.all([
-    api($, `repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=100`),
-    api($, `repos/{owner}/{repo}/commits/${sha}/status?per_page=100`),
+    api($, `repos/{owner}/{repo}/commits/${sha}/check-runs?per_page=100`, place),
+    api($, `repos/{owner}/{repo}/commits/${sha}/status?per_page=100`, place),
   ])
   const runs = list(record(runsFound)?.check_runs)
   const statuses = list(record(statusesFound)?.statuses)
   if (runs.length === 0 && statuses.length === 0) return undefined
-  await learnWorkflows($, sha, runs)
+  await learnWorkflows($, sha, runs, place)
   const jobs = [...runs.map(checkRun), ...statuses.map(commitStatus)]
   const status = aggregate(jobs)
   const starts = times([...runs.map(one => text(one.started_at)), ...statuses.map(one => text(one.created_at))])
@@ -237,13 +238,14 @@ async function estimateFor(
   $: EngineInterface,
   sha: string,
   jobs: readonly Job[],
+  place: Place,
 ): Promise<{ ms: number | undefined; isComplete: boolean }> {
   const known = new Set(workflows.values())
   const actions = jobs.filter(one => one.hasLog)
   const names = [...new Set(actions.filter(one => known.has(one.group)).map(one => one.group))]
   const means = await Promise.all(
     names.map(async name => {
-      const green = list(await json($, ['run', 'list', '--workflow', name, '--status', 'success', '--limit', '5', '--json', 'databaseId,createdAt,updatedAt,headSha']))
+      const green = list(await json($, ['run', 'list', '--workflow', name, '--status', 'success', '--limit', '5', '--json', 'databaseId,createdAt,updatedAt,headSha'], place))
 
       return meanMs(
         green
@@ -263,11 +265,11 @@ async function estimateFor(
  * fails, or that misses a workflow whose name is not known yet, is not kept and is asked again
  * next time.
  */
-async function estimateOf($: EngineInterface, estimates: Map<string, number | undefined>, checks: Checks): Promise<number | undefined> {
+async function estimateOf($: EngineInterface, estimates: Map<string, number | undefined>, checks: Checks, place: Place): Promise<number | undefined> {
   if (estimates.has(checks.key)) return estimates.get(checks.key)
   if (phaseOf(checks) !== 'running') return undefined
   try {
-    const { ms, isComplete } = await estimateFor($, checks.key, checks.jobs)
+    const { ms, isComplete } = await estimateFor($, checks.key, checks.jobs, place)
     if (isComplete) estimates.set(checks.key, ms)
 
     return ms
@@ -277,20 +279,20 @@ async function estimateOf($: EngineInterface, estimates: Map<string, number | un
 }
 
 /**
- * The open pull request whose head is the current branch, with its head commit's checks; else the
- * tip the branch pushed to its upstream, when that commit has any check, and a commit the
- * repository lacks is none. `estimates` keeps each estimate by `Checks.key`, so it is fetched once.
+ * The open pull request whose head is the branch checked out where it runs (`place`), with its
+ * head commit's checks; else the tip the branch pushed to its upstream, when that commit has any
+ * check, and a commit the repository lacks is none. `estimates` keeps each estimate by `Checks.key`, so it is fetched once.
  */
-export async function fetchStatus($: EngineInterface, estimates: Map<string, number | undefined>): Promise<Status> {
+export async function fetchStatus($: EngineInterface, estimates: Map<string, number | undefined>, place: Place = {}): Promise<Status> {
   let onTip = false
   try {
-    const pr = await pullRequest($)
+    const pr = await pullRequest($, place)
     if (pr !== undefined && text(pr.state) === 'OPEN') {
       const sha = text(pr.headRefOid) ?? ''
       const number = Number(pr.number)
       const webUrl = text(pr.url) ?? ''
-      const [repo, checks] = await Promise.all([repoOf($), sha === '' ? undefined : checksOf($, sha)])
-      const estimateMs = checks === undefined ? undefined : await estimateOf($, estimates, { ...checks, webUrl })
+      const [repo, checks] = await Promise.all([repoOf($, place), sha === '' ? undefined : checksOf($, sha, place)])
+      const estimateMs = checks === undefined ? undefined : await estimateOf($, estimates, { ...checks, webUrl }, place)
       const change: Change = {
         ref: `#${number}`,
         number,
@@ -308,12 +310,12 @@ export async function fetchStatus($: EngineInterface, estimates: Map<string, num
     // No open pull request: the pushed tip, named by the upstream's branch, as its checks are the
     // upstream's. No upstream, no segment.
     onTip = true
-    const [branch, sha] = await Promise.all([trackedBranch($), out($, ['git', 'rev-parse', '@{u}'])])
+    const [branch, sha] = await Promise.all([trackedBranch($, place), out($, ['git', 'rev-parse', '@{u}'], place)])
     if (branch === undefined || branch === '' || sha === undefined || sha === '') return { kind: 'none' }
-    const [repo, checks] = await Promise.all([repoOf($), checksOf($, sha)])
+    const [repo, checks] = await Promise.all([repoOf($, place), checksOf($, sha, place)])
     if (checks === undefined) return { kind: 'none' }
     const webUrl = repo.url === '' ? '' : `${repo.url}/commit/${sha}/checks`
-    const estimateMs = await estimateOf($, estimates, { ...checks, webUrl })
+    const estimateMs = await estimateOf($, estimates, { ...checks, webUrl }, place)
 
     return {
       kind: 'change',
@@ -348,16 +350,16 @@ export function plainLog(trace: string): string {
  * a job with an empty log has none, so `noLog`. Undefined when no job failed, or gh hands no log
  * over.
  */
-export async function fetchFailure($: EngineInterface, checks: Checks): Promise<Failure | undefined> {
+export async function fetchFailure($: EngineInterface, checks: Checks, place: Place = {}): Promise<Failure | undefined> {
   const blocking = checks.jobs.filter(isBlocking)
   const failed = blocking.find(one => one.hasLog) ?? blocking[0]
   if (failed === undefined) return undefined
   if (!failed.hasLog) return { job: failed, noLog: true }
   try {
-    let result = await run($, ['run', 'view', '--job', String(failed.id), '--log-failed'])
+    let result = await run($, ['run', 'view', '--job', String(failed.id), '--log-failed'], place)
     // GitHub turns red at the first failure while the run goes on, and gh refuses the log of a run
     // in progress. The job itself has finished: its whole log is there through the API.
-    if (result.exitCode !== 0) result = await run($, ['api', `repos/{owner}/{repo}/actions/jobs/${failed.id}/logs`])
+    if (result.exitCode !== 0) result = await run($, ['api', `repos/{owner}/{repo}/actions/jobs/${failed.id}/logs`], place)
     if (result.exitCode !== 0) return undefined
 
     // A job that failed before any step logged leaves nothing to excerpt.

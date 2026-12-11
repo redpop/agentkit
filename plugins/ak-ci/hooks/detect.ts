@@ -3,7 +3,8 @@
 
 import type { EngineInterface } from 'claude-code'
 
-import { NOT_STARTED, out, TIMEOUT_MS } from './cli'
+import { at, NOT_STARTED, out } from './cli'
+import type { Place } from './cli'
 import type { ProviderName } from './model'
 
 // Function declarations, not arrows: past an import the hooks loader follows `$` only into those.
@@ -13,9 +14,9 @@ import type { ProviderName } from './model'
  * undefined without an upstream. A remote's name may hold a slash: the longest one the upstream
  * starts with. An upstream that is a local branch names no remote.
  */
-async function tracking($: EngineInterface): Promise<{ remotes: string[]; remote?: string; upstream?: string }> {
-  const remotes = ((await out($, ['git', 'remote'])) ?? '').split('\n').map(one => one.trim()).filter(Boolean)
-  const upstream = await out($, ['git', 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'])
+async function tracking($: EngineInterface, place: Place): Promise<{ remotes: string[]; remote?: string; upstream?: string }> {
+  const remotes = ((await out($, ['git', 'remote'], place)) ?? '').split('\n').map(one => one.trim()).filter(Boolean)
+  const upstream = await out($, ['git', 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}'], place)
   const remote = remotes.filter(one => upstream?.startsWith(`${one}/`)).sort((x, y) => y.length - x.length)[0]
 
   return { remotes, ...(remote === undefined ? {} : { remote }), ...(upstream === undefined ? {} : { upstream }) }
@@ -25,10 +26,10 @@ async function tracking($: EngineInterface): Promise<{ remotes: string[]; remote
  * The remote the branch pushes to: its upstream's when that names a remote, else `origin`, else
  * the first one there is.
  */
-async function remoteName($: EngineInterface): Promise<string | undefined> {
-  const { remotes, remote } = await tracking($)
+async function remoteName($: EngineInterface, place: Place): Promise<string | undefined> {
+  const { remotes, remote } = await tracking($, place)
   if (remote !== undefined) return remote
-  if ((await out($, ['git', 'remote', 'get-url', 'origin'])) !== undefined) return 'origin'
+  if ((await out($, ['git', 'remote', 'get-url', 'origin'], place)) !== undefined) return 'origin'
 
   return remotes[0]
 }
@@ -37,16 +38,16 @@ async function remoteName($: EngineInterface): Promise<string | undefined> {
  * The branch the local one tracks, as the remote names it (`main` for `origin/main`); undefined
  * without an upstream.
  */
-export async function trackedBranch($: EngineInterface): Promise<string | undefined> {
-  const { remote, upstream } = await tracking($)
+export async function trackedBranch($: EngineInterface, place: Place = {}): Promise<string | undefined> {
+  const { remote, upstream } = await tracking($, place)
 
   return remote === undefined ? upstream : upstream?.slice(remote.length + 1)
 }
 
 /** Whether gh is logged in to `host`: github or gitlab; undefined when the call did not finish. */
-async function askGh($: EngineInterface, host: string): Promise<ProviderName | undefined> {
+async function askGh($: EngineInterface, host: string, place: Place): Promise<ProviderName | undefined> {
   try {
-    const result = await $.process.run(['gh', 'auth', 'status', '--hostname', host], { timeoutMs: TIMEOUT_MS })
+    const result = await $.process.run(['gh', 'auth', 'status', '--hostname', host], at(place))
 
     return result.exitCode === 0 ? 'github' : 'gitlab'
   } catch (error) {
@@ -65,10 +66,10 @@ export function hostOf(url: string): string | undefined {
  * The host the repository's remote is on, or undefined without a remote or with one that has no
  * host. `cache` keeps the answer by host, so gh is asked once for each.
  */
-export async function providerFor($: EngineInterface, cache: Map<string, ProviderName>): Promise<ProviderName | undefined> {
-  const name = await remoteName($)
+export async function providerFor($: EngineInterface, cache: Map<string, ProviderName>, place: Place = {}): Promise<ProviderName | undefined> {
+  const name = await remoteName($, place)
   if (name === undefined) return undefined
-  const url = await out($, ['git', 'remote', 'get-url', name])
+  const url = await out($, ['git', 'remote', 'get-url', name], place)
   const host = url === undefined ? undefined : hostOf(url)
   if (host === undefined) return undefined
   if (host === 'github.com') return 'github'
@@ -76,7 +77,7 @@ export async function providerFor($: EngineInterface, cache: Map<string, Provide
   if (known !== undefined) return known
   // GitLab unless gh is logged in to the host. An answer that did not come stands for this fetch
   // only, so the next one asks again.
-  const asked = await askGh($, host)
+  const asked = await askGh($, host, place)
   if (asked === undefined) return 'gitlab'
   cache.set(host, asked)
 

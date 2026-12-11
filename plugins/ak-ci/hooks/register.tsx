@@ -1,4 +1,5 @@
-// CI: the merge or pull request of the current branch and its checks, at a glance; on GitHub a
+// CI: the merge or pull request of the current branch and its checks, at a glance, and those of the
+// branches this chat pushed from other worktrees of the repository; on GitHub a
 // branch without a pull request shows the checks of its pushed tip. Inspired by the feature set of
 // a third-party GitLab plugin (MIT); no code is taken over.
 //
@@ -9,11 +10,15 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import { languageFor, learnLanguage, texts } from './i18n'
+import { out, record, text } from './cli'
+import type { Place } from './cli'
 import { draftFor, excerpt } from './joblog'
 import { providerFor } from './detect'
 import type { ProviderName, Status } from './model'
 import { phaseOf } from './model'
 import { fetchFailure, fetchStatus, openUrl } from './provider'
+import { MOVES, pushDir, pushedRefs, worktreeOf, worktrees } from './track'
+import type { Tracked } from '../types/index'
 import type { Segment } from './view'
 import { cardFor, segmentFor, toastFor } from './view'
 
@@ -39,8 +44,9 @@ const TICK_MS = 5_000
 const AFTER_PUSH_MS = 10_000
 // Fetches closer than this to the last one are dropped: a prompt, its turn and a push come together.
 const QUIET_MS = 3_000
-// The Bash commands after which the branch or its checks may have changed.
-const MOVES = /\bgit\s+(?:checkout|switch|push)\b|\bglab\s+mr\s+create\b|\bgh\s+pr\s+create\b/
+// The most places a chat keeps: each is asked on every fetch, so the host calls stay bounded.
+const MAX_TRACKED = 5
+const TRACKED = { plugin: 'ak-ci', key: 'tracked' } as const
 
 // Publishes while ak-mods switches the mod and it is on; whether it is off. Both fail open.
 type Publish = (isOn: () => Promise<boolean>, send: () => Promise<void>) => Promise<void>
@@ -68,6 +74,18 @@ type Watch = {
   lastEnded: number
   poll: Timer | undefined
   tick: Timer | undefined
+  // The worktrees this chat pushed from, newest last; what each one's last answered fetch found,
+  // by its directory; the session directory's own; the changes beside the one shown, newest first.
+  tracked: Tracked[]
+  places: Map<string, Status>
+  // The host each tracked worktree's remote is on, found once: a worktree may track another remote.
+  placeHosts: Map<string, ProviderName>
+  // Whether a /resume put another chat in place: its places are read at the next turn.
+  isResumed: boolean
+  // Counts the chats this load has seen: work begun in one chat writes nothing into the next.
+  chat: number
+  own: Status
+  others: Status[]
 }
 
 const watching = (): Watch => ({
@@ -84,6 +102,13 @@ const watching = (): Watch => ({
   lastEnded: Number.NEGATIVE_INFINITY,
   poll: undefined,
   tick: undefined,
+  tracked: [],
+  places: new Map(),
+  placeHosts: new Map(),
+  isResumed: false,
+  chat: 0,
+  own: { kind: 'none' },
+  others: [],
 })
 
 const stop = (watch: Watch) => {
@@ -100,8 +125,8 @@ async function show($: EngineInterface, watch: Watch, gate: Gate): Promise<void>
   const now = await $.clock.now()
   const lang = await languageFor($)
   const { status } = watch
-  const segment = segmentFor(status, now, lang)
-  watch.shown = segment === undefined ? segment : { ...segment, card: cardFor(status, now, lang) }
+  const segment = segmentFor(status, now, lang, watch.others.length)
+  watch.shown = segment === undefined ? segment : { ...segment, card: cardFor(status, now, lang, watch.others) }
   await gate.publish(() => $.mods.isOn({ name: NAME }), () => $.mods.segment(watch.shown))
   $.ui.invalidate('ui.render')
 }
@@ -112,8 +137,9 @@ async function show($: EngineInterface, watch: Watch, gate: Gate): Promise<void>
  */
 function arm($: EngineInterface, watch: Watch, gate: Gate): void {
   stop(watch)
-  if (watch.status.kind !== 'change') return
-  const isRunning = phaseOf(watch.status.change.checks) === 'running'
+  const changes = [watch.status, ...watch.others].filter(one => one.kind === 'change')
+  if (changes.length === 0) return
+  const isRunning = changes.some(one => phaseOf(one.change.checks) === 'running')
   watch.poll = $.clock.after(isRunning ? FAST_MS : SLOW_MS, () => {
     refresh($, watch, gate).catch(() => {})
   })
@@ -129,21 +155,97 @@ function arm($: EngineInterface, watch: Watch, gate: Gate): void {
  * before the session started get none for the state they had at first sight. GitHub checks seen
  * running again (a re-run) may reach a state they had before: its toast comes again.
  */
-async function announce($: EngineInterface, watch: Watch): Promise<void> {
-  const { status } = watch
+async function announce($: EngineInterface, watch: Watch, status: Status): Promise<void> {
   if (status.kind !== 'change' || status.change.checks === undefined) return
   const { key, createdAt } = status.change.checks
+  // Two changes can share their checks (one commit, two pull requests): each gets its own toasts.
+  const of = `${status.provider} ${status.change.repo} ${status.change.ref}|`
   // GitHub only: a GitLab pipeline held at a manual job that runs and stops at the same job again
   // is the same wait, not news.
   if (status.provider === 'github' && phaseOf(status.change.checks) === 'running') {
-    for (const given of watch.toasted) if (given.startsWith(`${key}:`)) watch.toasted.delete(given)
+    for (const given of watch.toasted) if (given.startsWith(`${of}${key}:`)) watch.toasted.delete(given)
   }
   const toast = toastFor(status, await languageFor($))
-  const isOld = !watch.seen.has(key) && Date.parse(createdAt) < watch.since
-  watch.seen.add(key)
-  if (toast === undefined || watch.toasted.has(toast.key)) return
-  watch.toasted.add(toast.key)
+  const isOld = !watch.seen.has(of + key) && Date.parse(createdAt) < watch.since
+  watch.seen.add(of + key)
+  if (toast === undefined || watch.toasted.has(of + toast.key)) return
+  watch.toasted.add(of + toast.key)
   if (!isOld) $.ui.toast(toast.text)
+}
+
+/**
+ * Whether a place's change has ended: it had a merge or pull request and now has none (merged,
+ * closed), or on GitHub only the branch tip is left. A place that never had one is still waiting
+ * for it: a push comes before its merge request.
+ */
+function hasEnded(last: Status | undefined, next: Status): boolean {
+  if (last?.kind !== 'change' || last.change.number === undefined) return false
+
+  return next.kind === 'none' || (next.kind === 'change' && next.change.number === undefined)
+}
+
+/**
+ * Fetches the change of each tracked place in its own directory, through the host its own remote
+ * is on. A place whose worktree is gone, or whose change has ended, is dropped; a fetch that
+ * failed keeps the place's last status. Asked one after another, so the host sees no burst.
+ */
+async function follow($: EngineInterface, watch: Watch): Promise<void> {
+  if (watch.tracked.length === 0) return
+  const chat = watch.chat
+  const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
+  // Without an answer nothing is known to be gone: every place stays.
+  const there = porcelain === undefined ? undefined : new Set(worktrees(porcelain).map(one => one.path))
+  // The entries this fetch looked at, not their directories: a push may replace one while it runs.
+  const gone = new Set<Tracked>()
+  const places = new Map<string, Status>()
+  for (const one of watch.tracked) {
+    if (there !== undefined && !there.has(one.cwd)) {
+      gone.add(one)
+      continue
+    }
+    const place = { cwd: one.cwd }
+    const known = watch.placeHosts.get(one.cwd)
+    const host = known ?? (await providerFor($, watch.hosts, place))
+    if (known === undefined && host !== undefined) watch.placeHosts.set(one.cwd, host)
+    const next = await statusAt($, watch, host, place)
+    const last = watch.places.get(one.cwd)
+    if (hasEnded(last, next)) {
+      gone.add(one)
+      continue
+    }
+    if (next.kind !== 'none' && !isFailure(next)) places.set(one.cwd, next)
+    else if (last !== undefined && isFailure(next)) places.set(one.cwd, last)
+  }
+  // A /clear or resume while it ran: what it found belongs to the chat that ended.
+  if (chat !== watch.chat) return
+  watch.places = places
+  if (gone.size > 0) {
+    watch.tracked = watch.tracked.filter(one => !gone.has(one))
+    for (const one of gone) if (!watch.tracked.some(kept => kept.cwd === one.cwd)) watch.placeHosts.delete(one.cwd)
+    await keep($, watch)
+  }
+}
+
+/**
+ * The change the band shows and those beside it: the session directory's own first, else the
+ * tracked one pushed last. Only changes count as others: a place that cannot be read is not news.
+ */
+function choose(watch: Watch): void {
+  const tracked = [...watch.tracked]
+    .reverse()
+    .map(one => watch.places.get(one.cwd))
+    .filter((one): one is Status => one !== undefined && one.kind === 'change')
+  const changes = watch.own.kind === 'change' ? [watch.own, ...tracked] : tracked
+  watch.status = changes[0] ?? watch.own
+  watch.others = changes.slice(1)
+}
+
+/** A fetch that did not answer: the last status it would replace stands. */
+const isFailure = (status: Status) => status.kind === 'unavailable' && status.reason === 'error'
+
+/** The status of the change at `place`, from the host `provider` names; none without a host. */
+async function statusAt($: EngineInterface, watch: Watch, provider: ProviderName | undefined, place: Place = {}): Promise<Status> {
+  return provider === undefined ? { kind: 'none' } : fetchStatus($, provider, watch.estimates, place)
 }
 
 /** Fetches the status and draws it; at most one fetch at a time, none right after another. */
@@ -158,9 +260,13 @@ async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<vo
     }
     const provider = await providerFor($, watch.hosts)
     watch.provider = provider
-    const next: Status = provider === undefined ? { kind: 'none' } : await fetchStatus($, provider, watch.estimates)
+    // The own change and the tracked places together: the band does not wait on the places.
+    const hadTracked = watch.tracked.length > 0
+    const [next] = await Promise.all([statusAt($, watch, provider), follow($, watch)])
     watch.lastEnded = await $.clock.now()
-    if (next.kind === 'unavailable' && next.reason === 'error') {
+    const isFailed = isFailure(next)
+    // Nothing was tracked, so nothing else can have changed: the last segment stands.
+    if (isFailed && !hadTracked) {
       arm($, watch, gate)
       return
     }
@@ -168,8 +274,9 @@ async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<vo
       watch.isAuthToasted = true
       $.ui.toast(texts(await languageFor($)).noAuth(next.provider ?? provider))
     }
-    watch.status = next
-    await announce($, watch)
+    if (!isFailed) watch.own = next
+    choose(watch)
+    for (const status of [watch.status, ...watch.others]) await announce($, watch, status)
     await show($, watch, gate)
     arm($, watch, gate)
   })().finally(() => {
@@ -177,6 +284,45 @@ async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<vo
   })
 
   return watch.inflight
+}
+
+/** Keeps the tracked places with the chat, so a /resume brings them back and a /clear does not. */
+async function keep($: EngineInterface, watch: Watch): Promise<void> {
+  await $.state.set(TRACKED, watch.tracked, { lasts: 'transcript' })
+}
+
+/**
+ * Remembers the worktrees a push named, from the Bash call's output. A branch checked out in no
+ * worktree, or in the session's own directory, is the current branch's business, not a place.
+ */
+async function learn($: EngineInterface, watch: Watch, command: string, result: unknown): Promise<void> {
+  const chat = watch.chat
+  const answer = record(result)
+  const refs = pushedRefs([text(answer?.stdout) ?? '', text(answer?.stderr) ?? ''].join('\n'))
+  if (refs.length === 0) return
+  const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
+  if (porcelain === undefined) return
+  // The checkout's root, as git worktree list names it: the session may sit in a subdirectory.
+  const own = (await out($, ['git', 'rev-parse', '--show-toplevel'])) ?? (await $.session.cwd().catch(() => ''))
+  // A pushed HEAD is the branch checked out where the push ran, whatever the remote calls it.
+  const dir = pushDir(command)
+  const head = refs.some(one => one.from === 'HEAD')
+    ? await out($, ['git', 'rev-parse', '--abbrev-ref', 'HEAD'], dir === undefined ? {} : { cwd: dir })
+    : undefined
+  const branches = refs.map(one => (one.from === 'HEAD' ? (head !== undefined && head !== 'HEAD' ? head : one.to) : one.from))
+  const now = await $.clock.now()
+  // A /clear or resume while it ran: the push belongs to the chat that ended.
+  if (chat !== watch.chat) return
+  let isChanged = false
+  for (const branch of new Set(branches)) {
+    const cwd = worktreeOf(porcelain, branch)
+    if (cwd === undefined || cwd === own) continue
+    watch.tracked = [...watch.tracked.filter(one => one.cwd !== cwd), { cwd, branch, touched: now }].slice(-MAX_TRACKED)
+    // Its branch may track another remote than before: its host is looked up afresh.
+    watch.placeHosts.delete(cwd)
+    isChanged = true
+  }
+  if (isChanged) await keep($, watch)
 }
 
 /** A fetch off the hook that asked: it runs glab or gh, which the prompt or the turn should not wait for. */
@@ -221,12 +367,14 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const t = texts(await learnLanguage($))
     watch.since = await $.clock.now()
+    // A /resume brings the chat's places back; a new chat or a /clear has none.
+    watch.tracked = (await $.state.get(TRACKED).catch(() => undefined))?.value ?? []
     try {
       isSwitched = await $.mods.declare({ name: NAME, title: t.title, summary: t.summary, details: t.details })
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: 'ci-open', description: 'Open the merge or pull request of the current branch, or its checks' })
+    await $.command.register({ name: 'ci-open', description: 'Open the merge or pull request the band shows, or its checks' })
     await $.command.register({ name: 'ci-link', description: 'Copy the link ci-open opens' })
     await $.command.register({ name: 'ci-errors', description: "Put the failed job's log excerpt in the prompt box" })
     soon($, watch, gate)
@@ -253,8 +401,15 @@ export const register: Register = on => {
   // host has attached the new checks.
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const done = await next(e)
-    if (MOVES.test(e.command)) {
-      soon($, watch, gate)
+    if (MOVES.test(e.command) && !(await isOff(() => $.mods.isOn({ name: NAME })))) {
+      // A subagent's push counts too: worktree agents push their own branches. Learned off the
+      // hook, before the fetch it starts, so the Bash call returns at once.
+      const { result } = done
+      $.clock.after(0, () => {
+        learn($, watch, e.command, result)
+          .catch(() => {})
+          .finally(() => refresh($, watch, gate).catch(() => {}))
+      })
       soon($, watch, gate, AFTER_PUSH_MS)
     }
 
@@ -263,10 +418,31 @@ export const register: Register = on => {
 
   // /clear, /resume and /branch end the chat, and ak-mods clears every segment with it. Publish
   // again once the end has passed.
+  // No session.start follows: a /clear leaves the new chat without places, a resume reads the
+  // resumed chat's at its first turn.
   on('session.end', async ($, e, next) => {
+    if (e.reason === 'clear' || e.reason === 'resume') {
+      watch.chat += 1
+      watch.tracked = []
+      watch.places = new Map()
+      watch.placeHosts = new Map()
+      watch.isResumed = e.reason === 'resume'
+      choose(watch)
+    }
     $.clock.after(0, () => {
-      show($, watch, gate).catch(() => {})
+      ;(e.reason === 'clear' ? keep($, watch) : Promise.resolve())
+        .catch(() => {})
+        .finally(() => show($, watch, gate).catch(() => {}))
     })
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined && watch.isResumed) {
+      watch.isResumed = false
+      watch.tracked = (await $.state.get(TRACKED).catch(() => undefined))?.value ?? []
+    }
 
     return next(e)
   }).catch(($, e, next) => next(e))

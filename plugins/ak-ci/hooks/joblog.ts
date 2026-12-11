@@ -7,7 +7,8 @@ import type { Change, Job, ProviderName } from './model'
 
 // GitLab's collapsible sections: `section_start:<time>:<name>[<options>]\r\e[0K`.
 const SECTION = /section_(?:start|end):\d+:[^\r\n]*?\r\x1b\[0K/g
-const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g
+/** A colour code, as a program writes it to a terminal that asked for colour. */
+export const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g
 const ERROR_LIKE = /\b(?:error|failed|failure|fatal|exception|panic)\b|[✗✖]/i
 const AROUND = 3
 const TAIL = 30

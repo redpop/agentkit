@@ -7,7 +7,7 @@ Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/
 | Plugin | Skills | Agents | Description |
 |--------|--------|--------|-------------|
 | [**ak-git**](#ak-git--smart-git-operations) | 1 | 2 | Smart commits, change analysis, conflict resolution, releases |
-| [**ak-ci**](#ak-ci--ci-for-the-merge-or-pull-request-at-a-glance) | — | — | Mod: one band segment with the current branch's merge request (GitLab) or pull request (GitHub) and its pipeline or checks (`!12 4/7 3:12/~5m`), a button to open it and one to put a failed job's log in the prompt box |
+| [**ak-ci**](#ak-ci--ci-for-the-merge-or-pull-request-at-a-glance) | — | — | Mod: one band segment with the merge request (GitLab) or pull request (GitHub) of the current branch, or of one the chat pushed from another worktree, and its pipeline or checks (`!12 4/7 3:12/~5m`), a button to open it and one to put a failed job's log in the prompt box |
 | [**ak-improve**](#ak-improve--code-improvement) | — | 2 | Code refactoring and performance optimization agents |
 | [**ak-js**](#ak-js--javascript-config-doctor) | 1 | 1 | JS config validation, 11 cross-file rules, monorepo-aware |
 | [**ak-keepwarm**](#ak-keepwarm--keep-the-prompt-cache-warm) | — | — | Mod: `/keepwarm` pings the prompt cache before it expires; its band segment shows how long it stays warm |
@@ -267,7 +267,7 @@ so once. See
 A mod (needs `ak-mods`, installed with it, and a logged-in `glab` for GitLab or `gh` for GitHub)
 that shows one segment in the shared band above the prompt: the open merge request or pull request
 of the current branch and its head pipeline or checks (on GitHub, without a pull request, those of
-the pushed branch tip), running with a ring of its finished jobs, the time so far and an estimate
+the pushed branch tip), and of the branches the chat pushed from other worktrees (`+1` beside it), running with a ring of its finished jobs, the time so far and an estimate
 (`!12 4/7 3:12/~5m`), failed with the first failed job, or green with its duration. A toast says
 when it settles. See
 [CI](docs/mods/ak-ci/ci.md).

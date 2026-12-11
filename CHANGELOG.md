@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.79.0] - 2026-12-11
+
+### ✨ Added
+
+- `ak-ci` — the band also shows the merge or pull request of a branch this chat pushed from
+  another worktree of the repository. A chat that stays on `main` and works through worktrees
+  saw nothing before. Without a change of its own the band shows the one pushed last; otherwise
+  the others count as `+N` beside it, and the card lists each of them. A toast comes for every
+  change. A branch pushed before its merge request exists waits for it. Up to five worktrees are
+  followed; one drops out once its change is merged or closed, or its worktree is gone.
+  `/resume` keeps them, `/clear` does not.
+- `ak-ci` — a `git -C <path> push` that Claude runs now refreshes the segment too, also with a
+  quoted or backslash-escaped path.
+
 ## [1.78.4] - 2026-12-10
 
 ### 🐛 Fixed

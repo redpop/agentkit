@@ -12,10 +12,10 @@ type Answer = Reply | (() => Reply)
 // The host beneath: each command line answers as the test sets it; an unset one exits 1. Every
 // command line is recorded, with its options.
 const host = (answers: Record<string, Answer>) => {
-  const calls: { line: string; timeoutMs?: number }[] = []
-  const run = async (argv: readonly string[], init?: { timeoutMs?: number }): Promise<ProcessRunResult> => {
+  const calls: { line: string; timeoutMs?: number; cwd?: string }[] = []
+  const run = async (argv: readonly string[], init?: { timeoutMs?: number; cwd?: string }): Promise<ProcessRunResult> => {
     const line = argv.join(' ')
-    calls.push({ line, timeoutMs: init?.timeoutMs })
+    calls.push({ line, timeoutMs: init?.timeoutMs, cwd: init?.cwd })
     const set = answers[line] ?? { exitCode: 1 }
     const answer = typeof set === 'function' ? set() : set
     if (answer === 'missing') throw new Error('spawn gh ENOENT')
@@ -140,4 +140,10 @@ test('a gh that is missing is remembered', async () => {
   await providerFor($, cache)
   await providerFor($, cache)
   expect(calls.filter(call => call.line.startsWith('gh '))).toHaveLength(1)
+})
+
+test('providerFor with a place asks git and gh there', async () => {
+  const { $, calls } = host({ ...originAt('https://gitlab.example.com/group/project.git'), [AUTH('gitlab.example.com')]: { exitCode: 1 } })
+  expect(await providerFor($, new Map(), { cwd: '/Users/you/repo-release' })).toBe('gitlab')
+  expect(calls.every(call => call.cwd === '/Users/you/repo-release')).toBe(true)
 })
