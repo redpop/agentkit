@@ -30,15 +30,21 @@ export function pushedBranches(output: string): string[] {
 }
 
 /**
- * The directory of the worktree that has `branch` checked out, from `git worktree list
- * --porcelain`; undefined when none has it. A detached worktree has no branch.
+ * The worktrees `git worktree list --porcelain` names, each with its checked-out branch (none when
+ * detached). One git marks prunable, its directory deleted without git, is gone.
  */
-export function worktreeOf(porcelain: string, branch: string): string | undefined {
-  for (const block of porcelain.split(/\n\s*\n/)) {
+export function worktrees(porcelain: string): { path: string; branch?: string }[] {
+  return porcelain.split(/\n\s*\n/).flatMap(block => {
     const lines = block.split('\n')
     const path = lines.find(line => line.startsWith('worktree '))?.slice('worktree '.length)
-    if (path !== undefined && lines.includes(`branch refs/heads/${branch}`)) return path
-  }
+    if (path === undefined || lines.some(line => line.startsWith('prunable'))) return []
+    const branch = lines.find(line => line.startsWith('branch refs/heads/'))?.slice('branch refs/heads/'.length)
 
-  return undefined
+    return [{ path, ...(branch === undefined ? {} : { branch }) }]
+  })
+}
+
+/** The directory of the worktree that has `branch` checked out; undefined when none has it. */
+export function worktreeOf(porcelain: string, branch: string): string | undefined {
+  return worktrees(porcelain).find(one => one.branch === branch)?.path
 }

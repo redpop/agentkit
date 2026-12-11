@@ -54,7 +54,7 @@ chat pushes from another worktree of the same repository:
   A toast comes for every change, not only the one shown.
 - `/ci-open`, `/ci-link` and `/ci-errors` act on the change the band shows.
 - A place drops out once its branch has no open change any more (merged or closed) or its worktree
-  is gone. At most five are kept; a sixth drops the one pushed longest ago.
+  is gone, removed with `git worktree remove` or deleted by hand. At most five are kept; a sixth drops the one pushed longest ago.
 - The places stay with the chat: `/resume` brings them back, `/clear` and a new chat start
   without any.
 
@@ -173,7 +173,8 @@ press Enter.
 - It asks every 15 seconds while checks run; every 2.5 minutes while a change or a branch tip is
   shown and its checks are settled or missing, since pushes also come from outside Claude; and at
   once on session start, on every prompt and main-loop turn, and after a `git checkout`,
-  `git switch`, `git push`, `glab mr create` or `gh pr create` that Claude runs, and once more 10
+  `git switch`, `git push` (also as `git -C <path> …`), `glab mr create` or `gh pr create` that
+  Claude runs, and once more 10
   seconds later, when the host has attached the new pipeline. Without a change to show it waits
   for the next of those. Switched off, it asks nothing.
 - A fetch that fails keeps the last segment. When the CLI is not logged in, the segment goes and a

@@ -110,13 +110,17 @@ const engine = (on: On, { draft = '', isFilled = true, clipboard = true } = {}) 
   const runs: string[] = []
   const copied: string[] = []
   const kept: { value?: { cwd: string; branch: string; touched: number }[]; lasts?: string } = {}
+  const holds = new Map<string, Promise<void>>()
   let answers: Record<string, Answer> = {}
   // A call in another directory is recorded and answered as `<cwd>|<line>`, then as the line alone.
-  on('process.run', (_, e) => {
+  on('process.run', async (_, e) => {
     const bare = e.argv.join(' ')
     const cwd = e.init?.cwd
     const line = cwd === undefined ? bare : `${cwd}|${bare}`
     runs.push(line)
+    // A call the test holds answers only once the test lets it go.
+    const held = holds.get(line)
+    if (held !== undefined) await held
     const answer =
       answers[line] ?? answers[bare] ?? REMOTE[bare] ?? (bare.startsWith('open ') ? {} : { exitCode: 1, stderr: 'unexpected call' })
 
@@ -166,7 +170,18 @@ const engine = (on: On, { draft = '', isFilled = true, clipboard = true } = {}) 
     return <Text>engine</Text>
   })
 
-  return { clock, toasts, fills, runs, copied, kept, set: (next: Record<string, Answer>) => (answers = next) }
+  // Holds every call of `line` until the returned function lets it go.
+  const hold = (line: string) => {
+    let release = () => {}
+    holds.set(line, new Promise<void>(resolve => (release = resolve)))
+
+    return () => {
+      holds.delete(line)
+      release()
+    }
+  }
+
+  return { clock, toasts, fills, runs, copied, kept, hold, set: (next: Record<string, Answer>) => (answers = next) }
 }
 
 type Segment = Parameters<EngineInterface['mods']['segment']>[0]
@@ -923,4 +938,45 @@ test('the segment carries +1 for a tracked change beside the own one', OWNED, as
   const shown = segments(toasts).at(-1)
   expect(shown?.text).toMatch(/^!12 ✓ .* \+1$/)
   expect(shown?.card?.at(-1)).toEqual({ label: 'Außerdem', value: 'group/project !12 → main ◐' })
+})
+
+test('a push during a running fetch keeps the new place', OWNED, async ($, on) => {
+  const { clock, kept, hold, set } = engine(on)
+  const OTHER = '/Users/you/repo-hotfix'
+  const three = worktrees(['/', 'main'], [RELEASE, 'claude/release'], [OTHER, 'claude/hotfix'])
+  set({ ...NO_MR, [WORKTREES]: three, ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  await followRelease($, clock)
+  const release = hold(`${RELEASE}|${MRS}`)
+  await clock.advance(15_000)
+  await bash($, `git -C ${OTHER} push`, pushed('claude/hotfix'))
+  await clock.settle()
+  release()
+  await clock.settle()
+  expect(tracked(kept).map(one => one.branch).sort()).toEqual(['claude/hotfix', 'claude/release'])
+})
+
+test('a push of the own branch from a subdirectory tracks nothing', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({
+    ...NO_MR,
+    'git rev-parse --show-toplevel': { stdout: '/Users/you/repo\n' },
+    [WORKTREES]: worktrees(['/Users/you/repo', 'feat/login']),
+  })
+  await start($)
+  await clock.settle()
+  await bash($, 'git push origin feat/login', pushed('feat/login'))
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a worktree deleted without git drops out', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  const prunable = { stdout: `${BOTH.stdout}\n`.replace(`branch refs/heads/claude/release\n`, `branch refs/heads/claude/release\nprunable gitdir file points to non-existent location\n`) }
+  set({ ...NO_MR, [WORKTREES]: prunable, ...inPlace(RELEASE, RUNNING) })
+  const before = placeFetches(runs)
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+  expect(placeFetches(runs)).toBe(before)
 })

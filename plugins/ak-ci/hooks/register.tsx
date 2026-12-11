@@ -17,7 +17,7 @@ import { providerFor } from './detect'
 import type { ProviderName, Status } from './model'
 import { phaseOf } from './model'
 import { fetchFailure, fetchStatus, openUrl } from './provider'
-import { MOVES, pushedBranches, worktreeOf } from './track'
+import { MOVES, pushedBranches, worktreeOf, worktrees } from './track'
 import type { Tracked } from '../types/index'
 import type { Segment } from './view'
 import { cardFor, segmentFor, toastFor } from './view'
@@ -171,22 +171,28 @@ async function follow($: EngineInterface, watch: Watch, provider: ProviderName |
   if (watch.tracked.length === 0) return
   const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
   // Without an answer nothing is known to be gone: every place stays.
-  const isThere = (one: Tracked) => porcelain === undefined || porcelain.split('\n').includes(`worktree ${one.cwd}`)
-  const kept: Tracked[] = []
+  const there = porcelain === undefined ? undefined : new Set(worktrees(porcelain).map(one => one.path))
+  const gone = new Set<string>()
   const places = new Map<string, Status>()
   for (const one of watch.tracked) {
-    if (!isThere(one)) continue
+    if (there !== undefined && !there.has(one.cwd)) {
+      gone.add(one.cwd)
+      continue
+    }
     // A worktree shares the repository's remotes, so the session's host answers for it too.
     const next = await statusAt($, watch, provider, { cwd: one.cwd })
-    if (next.kind === 'none') continue
+    if (next.kind === 'none') {
+      gone.add(one.cwd)
+      continue
+    }
     const last = watch.places.get(one.cwd)
     if (!isFailure(next)) places.set(one.cwd, next)
     else if (last !== undefined) places.set(one.cwd, last)
-    kept.push(one)
   }
   watch.places = places
-  if (kept.length !== watch.tracked.length) {
-    watch.tracked = kept
+  // Only what this fetch found gone leaves: a push may have added a place while it ran.
+  if (gone.size > 0) {
+    watch.tracked = watch.tracked.filter(one => !gone.has(one.cwd))
     await keep($, watch)
   }
 }
@@ -266,7 +272,8 @@ async function learn($: EngineInterface, watch: Watch, result: unknown): Promise
   if (branches.length === 0) return
   const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
   if (porcelain === undefined) return
-  const own = await $.session.cwd().catch(() => '')
+  // The checkout's root, as git worktree list names it: the session may sit in a subdirectory.
+  const own = (await out($, ['git', 'rev-parse', '--show-toplevel'])) ?? (await $.session.cwd().catch(() => ''))
   const now = await $.clock.now()
   let isChanged = false
   for (const branch of branches) {
