@@ -1,7 +1,8 @@
 # CI (`ak-ci`)
 
 Shows the merge request (GitLab) or pull request (GitHub) of the current branch and how far its
-checks are, as one segment. On GitHub a branch without a pull request shows the checks of its
+checks are, as one segment, and those of the branches this chat pushed from other worktrees of the
+repository. On GitHub a branch without a pull request shows the checks of its
 pushed tip instead.
 
 Requires Claude Code 2.1.309 or later (hooks-module support) and the command-line tool of your
@@ -36,6 +37,26 @@ The answer for a self-hosted host is kept for the session, so `gh` is asked once
 - **GitHub:** the open pull request whose head is the current branch, and the checks of its head
   commit. Without a pull request, the checks of the tip the branch has on its remote; with no
   upstream, or no check or status on that commit, there is no segment.
+
+### Branches pushed from other worktrees
+
+A chat that stays on `main` and works through worktrees (`../repo-release` on
+`claude/release`, say) has no change of its own to show. So the mod also follows the branches this
+chat pushes from another worktree of the same repository:
+
+- After a `git push` that Claude runs (also as `git -C <path> push`, and by a subagent), the mod
+  reads the pushed branches from git's output and looks each one up in `git worktree list`. A
+  branch checked out in a worktree other than the session's directory becomes a tracked place.
+  `glab mr list`, `gh pr view` and other commands that only look start nothing.
+- Each tracked place is read in its own directory, exactly as above. The band shows the session
+  directory's own change first; without one, the change pushed last. The other changes add ` +N`
+  to the segment (`!12 ✓ 4:51 +1`), and the card lists each of them (`group/project !77 → rc ◐`).
+  A toast comes for every change, not only the one shown.
+- `/ci-open`, `/ci-link` and `/ci-errors` act on the change the band shows.
+- A place drops out once its branch has no open change any more (merged or closed) or its worktree
+  is gone. At most five are kept; a sixth drops the one pushed longest ago.
+- The places stay with the chat: `/resume` brings them back, `/clear` and a new chat start
+  without any.
 
 On GitHub the checks are every check run and every commit status of the commit, so an external
 status such as a review bot counts beside GitHub Actions. They group by workflow; statuses from
@@ -94,8 +115,8 @@ have no history and do not feed it. Without any history the estimate is left out
 
 ## Card
 
-The button is **open**, which opens the merge request or pull request in the browser (for a
-branch tip, the commit); after a failure it is **Get errors**. A press on the segment opens the
+The button is **open**, which opens the merge request or pull request the band shows in the
+browser (for a branch tip, the commit); after a failure it is **Get errors**. A press on the segment opens the
 Mods pane at this mod, whose card lists:
 
 - the change with its repository, `group/project !12 Title`, `owner/repo #12 Title`, or
@@ -103,7 +124,8 @@ Mods pane at this mod, whose card lists:
 - its target branch and whether it is a draft (not for a branch tip, which is no pull request),
 - the pipeline or the checks (on GitHub with the commit, short),
 - each stage (GitLab) or workflow (GitHub) with its mark (`build ✓ · test ◐ · deploy ○`),
-- the failed jobs, when they started and how long they ran.
+- the failed jobs, when they started and how long they ran,
+- one **Also** row (**Außerdem**) for each change pushed from another worktree beside the one shown.
 
 The **⋯** menu of the card offers **open** and **Copy link**, whatever the button is.
 **Copy link** copies the address **open** would open and says so in a toast; when no clipboard
@@ -165,6 +187,11 @@ press Enter.
     running again (a re-run) may reach a state they had before and toast again.
 
 ## Known limits
+
+- A push run in the background (`run_in_background`) hands no output to the hook, so its branch is
+  not tracked. Push once in the foreground, or open a session in that worktree.
+- A tracked branch whose worktree was removed drops out, even while its merge request is still
+  open.
 
 - The tip of a branch without a pull request is the local remote-tracking ref (`@{u}`). A push made
   elsewhere shows after the next `git fetch`.

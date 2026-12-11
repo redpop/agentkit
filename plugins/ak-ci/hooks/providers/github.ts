@@ -279,9 +279,9 @@ async function estimateOf($: EngineInterface, estimates: Map<string, number | un
 }
 
 /**
- * The open pull request whose head is the current branch, with its head commit's checks; else the
- * tip the branch pushed to its upstream, when that commit has any check, and a commit the
- * repository lacks is none. `estimates` keeps each estimate by `Checks.key`, so it is fetched once.
+ * The open pull request whose head is the branch checked out where it runs (`place`), with its
+ * head commit's checks; else the tip the branch pushed to its upstream, when that commit has any
+ * check, and a commit the repository lacks is none. `estimates` keeps each estimate by `Checks.key`, so it is fetched once.
  */
 export async function fetchStatus($: EngineInterface, estimates: Map<string, number | undefined>, place: Place = {}): Promise<Status> {
   let onTip = false

@@ -1,4 +1,5 @@
-// CI: the merge or pull request of the current branch and its checks, at a glance; on GitHub a
+// CI: the merge or pull request of the current branch and its checks, at a glance, and those of the
+// branches this chat pushed from other worktrees of the repository; on GitHub a
 // branch without a pull request shows the checks of its pushed tip. Inspired by the feature set of
 // a third-party GitLab plugin (MIT); no code is taken over.
 //
@@ -313,7 +314,7 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: 'ci-open', description: 'Open the merge or pull request of the current branch, or its checks' })
+    await $.command.register({ name: 'ci-open', description: 'Open the merge or pull request the band shows, or its checks' })
     await $.command.register({ name: 'ci-link', description: 'Copy the link ci-open opens' })
     await $.command.register({ name: 'ci-errors', description: "Put the failed job's log excerpt in the prompt box" })
     soon($, watch, gate)

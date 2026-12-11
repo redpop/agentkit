@@ -1,4 +1,5 @@
-// What the mod asks of a host, whichever it is: the status of the current branch's change, and the
+// What the mod asks of a host, whichever it is: the status of a checkout's branch's change (the session's own or a
+// worktree's, by `Place`), and the
 // job that failed its checks with the log. Each host answers in `providers/` through its own CLI.
 
 import type { EngineInterface } from 'claude-code'

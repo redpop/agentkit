@@ -103,7 +103,7 @@ echo "{\"compilerOptions\":{$O},\"include\":[\"$T/fx\",\"$S/hooks\",\"$S/tests\"
 U=$R/plugins/ak-usage
 echo "{\"compilerOptions\":{$O},\"include\":[\"$T/fx\",\"$U/hooks\",\"$U/tests\"]}" > "$T/usage.json"
 C=$R/plugins/ak-ci
-echo "{\"compilerOptions\":{$O},\"include\":[\"$T/fx\",\"$C/hooks\",\"$C/tests\"]}" > "$T/ci.json"
+echo "{\"compilerOptions\":{$O},\"include\":[\"$T/fx\",\"$C/hooks\",\"$C/types\",\"$C/tests\"]}" > "$T/ci.json"
 P=$R/plugins/ak-pause
 echo "{\"compilerOptions\":{$O},\"include\":[\"$T/fx\",\"$P/hooks\",\"$P/tests\"]}" > "$T/pause.json"
 W=$R/plugins/ak-showcase
@@ -161,7 +161,7 @@ plugins/{plugin-name}/
 | `ak-todo` | - | - | hooks module (TSX), types/, tests/ |
 | `ak-skills` | - | - | hooks module (TSX), types/, tests/ |
 | `ak-usage` | - | - | hooks module (TSX), tests/ |
-| `ak-ci` | - | - | hooks module (TSX), tests/ |
+| `ak-ci` | - | - | hooks module (TSX), types/, tests/ |
 | `ak-pause` | - | - | hooks module (TSX), tests/ |
 | `ak-notifications` | - | - | hooks |
 | `ak-react` | 2 | - | knowledge/ (1 file) |

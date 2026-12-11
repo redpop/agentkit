@@ -1,6 +1,7 @@
 # ak-ci
 
-Shows the merge request (GitLab) or pull request (GitHub) of the current branch and how far its
+Shows the merge request (GitLab) or pull request (GitHub) of the current branch, and of the
+branches this chat pushed from other worktrees, and how far its
 checks are. A mod: one segment in the shared band above the prompt, `!12 4/7 3:12/~5m` while it
 runs, `#12 ✗ markdownlint` when it failed, `main ✓ 4:51` when it is green. Needs `ak-mods`, which
 installs with it, switches the mod on or off per chat and draws the band.
@@ -21,7 +22,9 @@ the star to have it on in every new chat.
 
 - The segment follows the open merge request (GitLab) or pull request (GitHub) whose source is the
   current branch. On GitHub a branch without a pull request shows the checks of its pushed tip,
-  named by the upstream's branch. On the desktop app a running pipeline shows a ring of its
+  named by the upstream's branch. A branch this chat pushed from another worktree of the
+  repository shows too: when the current branch has no change, else as `+1` beside it. On the
+  desktop app a running pipeline shows a ring of its
   finished jobs, the time so far and an estimate.
 - **open** (`/ci-open`) opens the change; after a failure, **Get errors** (`/ci-errors`) puts an
   excerpt of the failed job's log in the prompt box as a draft. The card's **⋯** menu offers

@@ -61,12 +61,14 @@ const CHECKS: Record<ProviderName, string> = { gitlab: 'Pipeline', github: 'Chec
 
 const EN = {
   title: 'CI',
-  summary: "Shows how far the pipeline or the checks of your current branch's merge or pull request are.",
+  summary: "Shows how far the pipeline or the checks of your current branch's merge or pull request are, and of those this chat pushed from other worktrees.",
   details:
     'Above the prompt you see where the pipeline (GitLab) or the checks (GitHub) stand: none yet, ' +
     'running (with a progress ring, the time so far and an estimate from earlier green runs), ' +
     'failed (with the first failed job) or green (with the duration). A toast says when they are ' +
-    'done. On GitHub a branch without a pull request shows the checks of its pushed tip. "open" ' +
+    'done. On GitHub a branch without a pull request shows the checks of its pushed tip. A branch ' +
+    'this chat pushed from another worktree of the repository shows too: when the current branch ' +
+    'has no change, else as "+1" beside it, and the card lists it. "open" ' +
     'opens the merge or pull request; "Copy link" in the card\'s menu copies its address. After a ' +
     'failure, "Get errors" puts an excerpt of the job\'s log in the prompt box, so Claude can look ' +
     'into it. Requires glab or gh, installed and logged in.',
@@ -119,13 +121,15 @@ const EN = {
 
 const DE: typeof EN = {
   title: 'CI',
-  summary: 'Zeigt, wie weit die Pipeline oder die Checks zum Merge Request oder Pull Request deines aktuellen Branches sind.',
+  summary: 'Zeigt, wie weit die Pipeline oder die Checks zum Merge Request oder Pull Request deines aktuellen Branches sind, und die der Branches, die dieser Chat aus anderen Worktrees gepusht hat.',
   details:
     'Über der Eingabe siehst du den Stand der Pipeline (GitLab) oder der Checks (GitHub): noch ' +
     'keine, läuft (mit Fortschrittsring, bisheriger Zeit und einer Schätzung aus früheren grünen ' +
     'Läufen), fehlgeschlagen (mit dem ersten roten Job) oder grün (mit Dauer). Sind sie fertig, ' +
     'meldet das ein Toast. Auf GitHub zeigt ein Branch ohne Pull Request die Checks seines ' +
-    'gepushten Stands. „öffnen“ öffnet den Merge Request oder Pull Request; „Link kopieren“ im ' +
+    'gepushten Stands. Ein Branch, den dieser Chat aus einem anderen Worktree des Repositorys ' +
+    'gepusht hat, erscheint auch: wenn der aktuelle Branch keine Änderung hat, sonst als „+1“ ' +
+    'daneben, und die Karte listet ihn. „öffnen“ öffnet den Merge Request oder Pull Request; „Link kopieren“ im ' +
     'Menü der Karte kopiert seine Adresse. Nach einem Fehler legt „Fehler holen“ einen Auszug aus ' +
     'dem Job-Log ins Eingabefeld, damit Claude ihn auswerten kann. Voraussetzung: glab oder gh ist ' +
     'installiert und angemeldet.',

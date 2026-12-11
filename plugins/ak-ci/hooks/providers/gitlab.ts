@@ -104,8 +104,8 @@ async function repoOf($: EngineInterface, place: Place): Promise<string> {
 }
 
 /**
- * The open merge request whose source is the current branch, with its head pipeline and the
- * estimate. `estimates` keeps each pipeline's estimate across calls, so it is fetched once.
+ * The open merge request whose source is the branch checked out where it runs (`place`), with
+ * its head pipeline and the estimate. `estimates` keeps each pipeline's estimate across calls, so it is fetched once.
  */
 export async function fetchStatus($: EngineInterface, estimates: Map<string, number | undefined>, place: Place = {}): Promise<Status> {
   try {

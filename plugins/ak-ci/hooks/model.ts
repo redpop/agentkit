@@ -1,4 +1,4 @@
-// The change of the current branch and its checks, as the mod reasons about them: plain values,
+// The change of a branch and its checks, as the mod reasons about them: plain values,
 // mapped from each provider's answers in `providers/` and nowhere else. The provider's words (merge
 // request, pipeline, stage) stay in the texts.
 
