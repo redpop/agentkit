@@ -9,12 +9,14 @@
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import { languageFor, learnLanguage, texts } from './i18n'
+import { out, record, text } from './cli'
 import { draftFor, excerpt } from './joblog'
 import { providerFor } from './detect'
 import type { ProviderName, Status } from './model'
 import { phaseOf } from './model'
 import { fetchFailure, fetchStatus, openUrl } from './provider'
-import { MOVES } from './track'
+import { MOVES, pushedBranches, worktreeOf } from './track'
+import type { Tracked } from '../types/index'
 import type { Segment } from './view'
 import { cardFor, segmentFor, toastFor } from './view'
 
@@ -40,6 +42,9 @@ const TICK_MS = 5_000
 const AFTER_PUSH_MS = 10_000
 // Fetches closer than this to the last one are dropped: a prompt, its turn and a push come together.
 const QUIET_MS = 3_000
+// The most places a chat keeps: each is asked on every fetch, so the host calls stay bounded.
+const MAX_TRACKED = 5
+const TRACKED = { plugin: 'ak-ci', key: 'tracked' } as const
 
 // Publishes while ak-mods switches the mod and it is on; whether it is off. Both fail open.
 type Publish = (isOn: () => Promise<boolean>, send: () => Promise<void>) => Promise<void>
@@ -67,6 +72,8 @@ type Watch = {
   lastEnded: number
   poll: Timer | undefined
   tick: Timer | undefined
+  // The worktrees this chat pushed from, newest last.
+  tracked: Tracked[]
 }
 
 const watching = (): Watch => ({
@@ -83,6 +90,7 @@ const watching = (): Watch => ({
   lastEnded: Number.NEGATIVE_INFINITY,
   poll: undefined,
   tick: undefined,
+  tracked: [],
 })
 
 const stop = (watch: Watch) => {
@@ -178,6 +186,33 @@ async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<vo
   return watch.inflight
 }
 
+/** Keeps the tracked places with the chat, so a /resume brings them back and a /clear does not. */
+async function keep($: EngineInterface, watch: Watch): Promise<void> {
+  await $.state.set(TRACKED, watch.tracked, { lasts: 'transcript' })
+}
+
+/**
+ * Remembers the worktrees a push named, from the Bash call's output. A branch checked out in no
+ * worktree, or in the session's own directory, is the current branch's business, not a place.
+ */
+async function learn($: EngineInterface, watch: Watch, result: unknown): Promise<void> {
+  const answer = record(result)
+  const branches = pushedBranches([text(answer?.stdout) ?? '', text(answer?.stderr) ?? ''].join('\n'))
+  if (branches.length === 0) return
+  const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
+  if (porcelain === undefined) return
+  const own = await $.session.cwd().catch(() => '')
+  const now = await $.clock.now()
+  let isChanged = false
+  for (const branch of branches) {
+    const cwd = worktreeOf(porcelain, branch)
+    if (cwd === undefined || cwd === own) continue
+    watch.tracked = [...watch.tracked.filter(one => one.cwd !== cwd), { cwd, branch, touched: now }].slice(-MAX_TRACKED)
+    isChanged = true
+  }
+  if (isChanged) await keep($, watch)
+}
+
 /** A fetch off the hook that asked: it runs glab or gh, which the prompt or the turn should not wait for. */
 function soon($: EngineInterface, watch: Watch, gate: Gate, ms = 0): void {
   $.clock.after(ms, () => {
@@ -220,6 +255,8 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const t = texts(await learnLanguage($))
     watch.since = await $.clock.now()
+    // A /resume brings the chat's places back; a new chat or a /clear has none.
+    watch.tracked = (await $.state.get(TRACKED).catch(() => undefined))?.value ?? []
     try {
       isSwitched = await $.mods.declare({ name: NAME, title: t.title, summary: t.summary, details: t.details })
     } catch {
@@ -253,6 +290,8 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const done = await next(e)
     if (MOVES.test(e.command)) {
+      // A subagent's push counts too: worktree agents push their own branches.
+      await learn($, watch, done.result).catch(() => {})
       soon($, watch, gate)
       soon($, watch, gate, AFTER_PUSH_MS)
     }

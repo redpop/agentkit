@@ -7,6 +7,7 @@
     "url": "https://github.com/redpop"
   },
   "license": "MIT",
+  "types": "./types/index.d.ts",
   "keywords": ["mods", "ci", "gitlab", "github", "merge-request", "pull-request", "pipeline"],
   "dependencies": ["ak-mods"]
 }
