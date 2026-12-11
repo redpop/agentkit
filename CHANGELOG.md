@@ -13,9 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another worktree of the repository. A chat that stays on `main` and works through worktrees
   saw nothing before. Without a change of its own the band shows the one pushed last; otherwise
   the others count as `+N` beside it, and the card lists each of them. A toast comes for every
-  change. Up to five worktrees are followed; one drops out once its change is merged or closed,
-  or its worktree is gone. `/resume` keeps them, `/clear` does not.
-- `ak-ci` — a `git -C <path> push` that Claude runs now refreshes the segment too.
+  change. A branch pushed before its merge request exists waits for it. Up to five worktrees are
+  followed; one drops out once its change is merged or closed, or its worktree is gone.
+  `/resume` keeps them, `/clear` does not.
+- `ak-ci` — a `git -C <path> push` that Claude runs now refreshes the segment too, also with a
+  quoted path.
 
 ## [1.78.4] - 2026-12-10
 

@@ -980,3 +980,109 @@ test('a worktree deleted without git drops out', OWNED, async ($, on) => {
   expect(tracked(kept)).toEqual([])
   expect(placeFetches(runs)).toBe(before)
 })
+
+test('a place pushed before its merge request exists stays and shows it later', OWNED, async ($, on) => {
+  const { clock, toasts, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, NO_MR) })
+  await followRelease($, clock)
+  expect(tracked(kept)).toHaveLength(1)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await bash($, `cd ${RELEASE} && glab mr create --fill`)
+  // Looked at again once the host had time to attach the pipeline.
+  await clock.advance(10_000)
+  expect(segments(toasts).at(-1)?.text).toMatch(/^!12 4\/7/)
+})
+
+test('a tracked pull request that merges drops out, though its tip has checks', OWNED, async ($, on) => {
+  const { clock, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, github(GH_RUNNING)) })
+  await followRelease($, clock)
+  expect(tracked(kept)).toHaveLength(1)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, github(GH_SUCCESS, { isTip: true })) })
+  await clock.advance(15_000)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a place pushed again while a fetch found it gone stays', OWNED, async ($, on) => {
+  const { clock, kept, hold, set } = engine(on)
+  const OTHER = '/Users/you/repo-hotfix'
+  const all = worktrees(['/', 'main'], [RELEASE, 'claude/release'], [OTHER, 'claude/hotfix'])
+  set({ ...NO_MR, [WORKTREES]: all, ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  await followRelease($, clock)
+  await bash($, `git -C ${OTHER} push`, pushed('claude/hotfix'))
+  await clock.settle()
+  await clock.advance(30_000)
+  // The next fetch finds the release worktree gone, then waits on the hotfix one.
+  set({ ...NO_MR, [WORKTREES]: worktrees(['/', 'main'], [OTHER, 'claude/hotfix']), ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  const release = hold(`${OTHER}|${MRS}`)
+  await clock.advance(15_000)
+  // Meanwhile the release worktree is back and pushed again.
+  set({ ...NO_MR, [WORKTREES]: all, ...inPlace(RELEASE, RUNNING), ...inPlace(OTHER, RUNNING) })
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  release()
+  await clock.settle()
+  expect(tracked(kept).map(one => one.branch).sort()).toEqual(['claude/hotfix', 'claude/release'])
+})
+
+test('the last place gone during a failed own fetch leaves the band', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  expect(segments(toasts).at(-1)?.text).toMatch(/^!12/)
+  set({ [MRS]: { exitCode: 1, stderr: 'connection reset' }, [WORKTREES]: worktrees(['/', 'main']) })
+  await clock.advance(15_000)
+  expect(segments(toasts).at(-1)).toBeUndefined()
+})
+
+// The same fixture as merge request !77: another change on the very same pipeline.
+const asMr77 = (answers: Record<string, Answer>): Record<string, Answer> => {
+  const detail = answers[MR] as { stdout: Record<string, unknown> }
+  const { [MR]: _, ...rest } = answers
+
+  return { ...rest, [MRS]: { stdout: [{ iid: 77 }] }, 'glab api projects/:id/merge_requests/77': { stdout: { ...detail.stdout, iid: 77 } } }
+}
+
+test('two changes on the same pipeline each toast when green', OWNED, async ($, on) => {
+  const { clock, toasts, set } = engine(on)
+  set({ ...RUNNING, [WORKTREES]: BOTH, ...inPlace(RELEASE, asMr77(RUNNING)) })
+  await followRelease($, clock)
+  set({ ...SUCCESS, [WORKTREES]: BOTH, ...inPlace(RELEASE, asMr77(SUCCESS)) })
+  await clock.advance(15_000)
+  expect(plain(toasts).sort()).toEqual(['Pipeline !12 grün (4:51)', 'Pipeline !77 grün (4:51)'])
+})
+
+test('a /clear drops the tracked places', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await $.session.end({ reason: 'clear', sessionId: 'S1', resume: { id: 'S2' } } as never)
+  await clock.settle()
+  expect(tracked(kept)).toEqual([])
+  await clock.advance(30_000)
+  const before = placeFetches(runs)
+  await turn($)
+  await clock.settle()
+  expect(placeFetches(runs)).toBe(before)
+})
+
+test('switched off a push learns nothing', OWNED, async ($, on) => {
+  const { clock, runs, kept, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await start($)
+  await clock.settle()
+  await standIn($, 'off')
+  await clock.settle()
+  await bash($, `git -C ${RELEASE} push`, pushed('claude/release'))
+  await clock.settle()
+  expect(runs).not.toContain(WORKTREES)
+  expect(tracked(kept)).toEqual([])
+})
+
+test('a worktree is asked for its own host once', OWNED, async ($, on) => {
+  const { clock, runs, set } = engine(on)
+  set({ ...NO_MR, [WORKTREES]: BOTH, ...inPlace(RELEASE, RUNNING) })
+  await followRelease($, clock)
+  await clock.advance(30_000)
+  expect(runs.filter(line => line === `${RELEASE}|git remote`)).toHaveLength(1)
+})

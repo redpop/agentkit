@@ -45,16 +45,21 @@ A chat that stays on `main` and works through worktrees (`../repo-release` on
 chat pushes from another worktree of the same repository:
 
 - After a `git push` that Claude runs (also as `git -C <path> push`, and by a subagent), the mod
-  reads the pushed branches from git's output and looks each one up in `git worktree list`. A
-  branch checked out in a worktree other than the session's directory becomes a tracked place.
-  `glab mr list`, `gh pr view` and other commands that only look start nothing.
-- Each tracked place is read in its own directory, exactly as above. The band shows the session
+  reads the pushed branches from git's output and looks each one up in `git worktree list`, by
+  its local name (`git push origin feature:integration` finds the `feature` worktree). A branch
+  checked out in a worktree other than the session's directory becomes a tracked place. A pushed
+  tag, `glab mr list`, `gh pr view` and other commands that only look start nothing; switched
+  off, the mod learns nothing.
+- Each tracked place is read in its own directory, exactly as above, through the host its own
+  remote is on. The band shows the session
   directory's own change first; without one, the change pushed last. The other changes add `+N`
   to the segment (`!12 ✓ 4:51 +1`), and the card lists each of them (`group/project !77 → rc ◐`).
   A toast comes for every change, not only the one shown.
 - `/ci-open`, `/ci-link` and `/ci-errors` act on the change the band shows.
-- A place drops out once its branch has no open change any more (merged or closed) or its worktree
-  is gone, removed with `git worktree remove` or deleted by hand. At most five are kept; a sixth
+- A place pushed before its merge or pull request exists waits for it, and shows it once
+  `glab mr create` or `gh pr create` made it. It drops out once its change is merged or closed
+  (on GitHub also when only the branch tip is left) or its worktree is gone, removed with
+  `git worktree remove` or deleted by hand. At most five are kept; a sixth
   drops the one pushed longest ago.
 - The places stay with the chat: `/resume` brings them back, `/clear` and a new chat start
   without any.

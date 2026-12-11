@@ -8,21 +8,23 @@ import { ANSI } from './joblog'
  * The Bash commands after which the branch or its checks may have changed: a checkout, switch or
  * push, also run in another directory through `git -C <path>`, and a new merge or pull request.
  */
-export const MOVES = /\bgit\s+(?:-C\s+\S+\s+)*(?:checkout|switch|push)\b|\bglab\s+mr\s+create\b|\bgh\s+pr\s+create\b/
+export const MOVES = /\bgit\s+(?:-C\s+(?:"[^"]*"|'[^']*'|\S+)\s+)*(?:checkout|switch|push)\b|\bglab\s+mr\s+create\b|\bgh\s+pr\s+create\b/
 
 // One ref line of `git push`: a flag (` `, `+`, `*`, `-`, `!`, `=`), the summary, then
-// `from -> to`. Only an update, a forced update or a new ref counts: a rejected, deleted or
-// up-to-date ref moved nothing.
-const REF = /^\s*([ +*])\s*(?:\[new [a-z]+\]|[0-9a-f]+\.\.\.?[0-9a-f]+)\s+\S+\s+->\s+(\S+)/
+// `from -> to`. Only an update, a forced update or a new branch counts: a rejected, deleted or
+// up-to-date ref moved nothing, and a tag is no branch.
+const REF = /^\s*([ +*])\s*(?:\[new branch\]|[0-9a-f]+\.\.\.?[0-9a-f]+)\s+(\S+)\s+->\s+(\S+)/
 
 /**
- * The branches a push named, as the remote names them (`to` of `from -> to`), each once and in
- * order. Git writes these lines to stderr; progress lines it ends with `\r` are split off.
+ * The local branches a push named (`from` of `from -> to`, so a renamed push finds its worktree;
+ * `to` where `from` is `HEAD`), each once and in order. Git writes these lines to stderr; progress
+ * lines it ends with `\r` are split off.
  */
 export function pushedBranches(output: string): string[] {
   const found: string[] = []
   for (const line of output.replace(ANSI, '').split(/\r?\n|\r/)) {
-    const branch = REF.exec(line)?.[2]
+    const ref = REF.exec(line)
+    const branch = ref?.[2] === 'HEAD' ? ref[3] : ref?.[2]
     if (branch !== undefined && !found.includes(branch)) found.push(branch)
   }
 

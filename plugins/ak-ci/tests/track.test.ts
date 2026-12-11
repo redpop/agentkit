@@ -64,3 +64,17 @@ test('worktreeOf finds the directory of a branch', () => {
   expect(worktreeOf(PORCELAIN, 'unknown')).toBeUndefined()
   expect(worktreeOf(PORCELAIN, 'detached')).toBeUndefined()
 })
+
+test('MOVES matches git -C with a quoted path', () => {
+  expect(MOVES.test('git -C "../my repo" push')).toBe(true)
+  expect(MOVES.test("git -C '../my repo' push -u origin HEAD")).toBe(true)
+})
+
+test('pushedBranches skips a pushed tag', () => {
+  expect(pushedBranches(' * [new tag]         v1 -> v1')).toEqual([])
+})
+
+test('pushedBranches names the local branch of a renamed push', () => {
+  expect(pushedBranches(' * [new branch]      feature -> integration')).toEqual(['feature'])
+  expect(pushedBranches('   1a2b3c4..5d6e7f8  HEAD -> claude/release')).toEqual(['claude/release'])
+})
