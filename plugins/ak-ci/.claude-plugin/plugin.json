@@ -1,7 +1,7 @@
 {
   "name": "ak-ci",
   "description": "Mod: shows the merge or pull request of the current branch, and of branches the chat pushed from other worktrees, with its CI checks as one segment in the shared band, on GitLab via glab and on GitHub via gh",
-  "version": "1.78.4",
+  "version": "1.79.0",
   "author": {
     "name": "redpop",
     "url": "https://github.com/redpop"
