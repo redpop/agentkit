@@ -40,21 +40,27 @@ const held = (checks: Checks) =>
   checks.jobs.find(job => job.status === 'manual' && !job.allowFailure) ?? checks.jobs.find(job => job.status === 'manual')
 
 // A segment whose text is its parts joined, as the contract asks; `rich` for the desktop app,
-// `compact` for a band short of room. The card's menu opens the change or copies its link, whatever
-// the button does.
-const drawn = (parts: Part[], rich: Part[], compact: Part[], tone: Tone, button: Segment['button'], lang: Lang): Segment => ({
-  text: parts.map(part => part.text).join(''),
-  parts,
-  rich,
-  compact: { text: compact.map(part => part.text).join(''), parts: compact },
-  tone,
-  priority: PRIORITY,
-  button,
-  actions: [
-    { label: texts(lang).open, command: 'ci-open' },
-    { label: texts(lang).copyLink, command: 'ci-link' },
-  ],
-})
+// `compact` for a band short of room; each ends in ` +N` for the `more` changes beside it. The
+// card's menu opens the change or copies its link, whatever the button does.
+const drawn = (parts: Part[], rich: Part[], compact: Part[], tone: Tone, button: Segment['button'], lang: Lang, more: number): Segment => {
+  const count: Part[] = more > 0 ? [{ text: ` +${more}`, tone: 'dim' }] : []
+  const all = [...parts, ...count]
+  const short = [...compact, ...count]
+
+  return {
+    text: all.map(part => part.text).join(''),
+    parts: all,
+    rich: [...rich, ...count],
+    compact: { text: short.map(part => part.text).join(''), parts: short },
+    tone,
+    priority: PRIORITY,
+    button,
+    actions: [
+      { label: texts(lang).open, command: 'ci-open' },
+      { label: texts(lang).copyLink, command: 'ci-link' },
+    ],
+  }
+}
 
 // How settled checks read: their mark in their tone, short when room is short, and whether their
 // duration says something (held or canceled ones' does not).
@@ -77,23 +83,6 @@ function settledLook(phase: Exclude<Phase, 'none' | 'running'>, checks: Checks, 
  * other worktrees); undefined where there is nothing to show.
  */
 export function segmentFor(status: Status, nowMs: number, lang: Lang, more = 0): Segment | undefined {
-  const one = segmentOf(status, nowMs, lang)
-  if (one === undefined || more <= 0) return one
-  const count: Part = { text: ` +${more}`, tone: 'dim' }
-  const parts = [...(one.parts ?? []), count]
-  const compact = [...(one.compact?.parts ?? []), count]
-
-  return {
-    ...one,
-    text: parts.map(part => part.text).join(''),
-    parts,
-    rich: [...(one.rich ?? []), count],
-    compact: { text: compact.map(part => part.text).join(''), parts: compact },
-  }
-}
-
-/** The segment for one change alone. */
-function segmentOf(status: Status, nowMs: number, lang: Lang): Segment | undefined {
   if (status.kind !== 'change') return undefined
   const t = texts(lang)
   const id: Part = { text: status.change.ref, tone: 'dim' }
@@ -103,7 +92,7 @@ function segmentOf(status: Status, nowMs: number, lang: Lang): Segment | undefin
   if (checks === undefined || phase === 'none') {
     const parts: Part[] = [id, { text: ` ${t.noChecks[status.provider]}`, tone: 'dim' }]
 
-    return drawn(parts, parts, [id], 'dim', open, lang)
+    return drawn(parts, parts, [id], 'dim', open, lang, more)
   }
 
   if (phase === 'running') {
@@ -131,6 +120,7 @@ function segmentOf(status: Status, nowMs: number, lang: Lang): Segment | undefin
       'info',
       open,
       lang,
+      more,
     )
   }
 
@@ -145,6 +135,7 @@ function segmentOf(status: Status, nowMs: number, lang: Lang): Segment | undefin
     look.tone,
     phase === 'failed' ? { label: t.errors, command: 'ci-errors' } : open,
     lang,
+    more,
   )
 }
 

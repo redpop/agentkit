@@ -11,6 +11,7 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import { languageFor, learnLanguage, texts } from './i18n'
 import { out, record, text } from './cli'
+import type { Place } from './cli'
 import { draftFor, excerpt } from './joblog'
 import { providerFor } from './detect'
 import type { ProviderName, Status } from './model'
@@ -166,22 +167,24 @@ async function announce($: EngineInterface, watch: Watch, status: Status): Promi
  * or whose branch has no open change any more (merged, closed), is dropped; a fetch that failed
  * keeps the place's last status. Asked one after another, so the host sees no burst.
  */
-async function follow($: EngineInterface, watch: Watch): Promise<void> {
+async function follow($: EngineInterface, watch: Watch, provider: ProviderName | undefined): Promise<void> {
   if (watch.tracked.length === 0) return
   const porcelain = await out($, ['git', 'worktree', 'list', '--porcelain'])
   // Without an answer nothing is known to be gone: every place stays.
   const isThere = (one: Tracked) => porcelain === undefined || porcelain.split('\n').includes(`worktree ${one.cwd}`)
   const kept: Tracked[] = []
+  const places = new Map<string, Status>()
   for (const one of watch.tracked) {
     if (!isThere(one)) continue
-    const place = { cwd: one.cwd }
-    const provider = await providerFor($, watch.hosts, place)
-    const next: Status = provider === undefined ? { kind: 'none' } : await fetchStatus($, provider, watch.estimates, place)
+    // A worktree shares the repository's remotes, so the session's host answers for it too.
+    const next = await statusAt($, watch, provider, { cwd: one.cwd })
     if (next.kind === 'none') continue
-    if (!(next.kind === 'unavailable' && next.reason === 'error')) watch.places.set(one.cwd, next)
+    const last = watch.places.get(one.cwd)
+    if (!isFailure(next)) places.set(one.cwd, next)
+    else if (last !== undefined) places.set(one.cwd, last)
     kept.push(one)
   }
-  for (const cwd of watch.places.keys()) if (!kept.some(one => one.cwd === cwd)) watch.places.delete(cwd)
+  watch.places = places
   if (kept.length !== watch.tracked.length) {
     watch.tracked = kept
     await keep($, watch)
@@ -202,6 +205,16 @@ function choose(watch: Watch): void {
   watch.others = changes.slice(1)
 }
 
+/** A fetch that did not answer: the last status it would replace stands. */
+const isFailure = (status: Status) => status.kind === 'unavailable' && status.reason === 'error'
+
+/** The status of the change at `place`, from the host `provider` names; none without a host. */
+async function statusAt($: EngineInterface, watch: Watch, provider: ProviderName | undefined, place: Place = {}): Promise<Status> {
+  const host = provider ?? (place.cwd === undefined ? undefined : await providerFor($, watch.hosts, place))
+
+  return host === undefined ? { kind: 'none' } : fetchStatus($, host, watch.estimates, place)
+}
+
 /** Fetches the status and draws it; at most one fetch at a time, none right after another. */
 async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<void> {
   if (watch.inflight !== undefined) return watch.inflight
@@ -214,10 +227,10 @@ async function refresh($: EngineInterface, watch: Watch, gate: Gate): Promise<vo
     }
     const provider = await providerFor($, watch.hosts)
     watch.provider = provider
-    const next: Status = provider === undefined ? { kind: 'none' } : await fetchStatus($, provider, watch.estimates)
-    await follow($, watch)
+    // The own change and the tracked places together: the band does not wait on the places.
+    const [next] = await Promise.all([statusAt($, watch, provider), follow($, watch, provider)])
     watch.lastEnded = await $.clock.now()
-    const isFailed = next.kind === 'unavailable' && next.reason === 'error'
+    const isFailed = isFailure(next)
     if (isFailed && watch.tracked.length === 0) {
       arm($, watch, gate)
       return
@@ -342,9 +355,14 @@ export const register: Register = on => {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const done = await next(e)
     if (MOVES.test(e.command)) {
-      // A subagent's push counts too: worktree agents push their own branches.
-      await learn($, watch, done.result).catch(() => {})
-      soon($, watch, gate)
+      // A subagent's push counts too: worktree agents push their own branches. Learned off the
+      // hook, before the fetch it starts, so the Bash call returns at once.
+      const { result } = done
+      $.clock.after(0, () => {
+        learn($, watch, result)
+          .catch(() => {})
+          .finally(() => refresh($, watch, gate).catch(() => {}))
+      })
       soon($, watch, gate, AFTER_PUSH_MS)
     }
 

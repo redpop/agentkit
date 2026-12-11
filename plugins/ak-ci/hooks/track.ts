@@ -2,14 +2,14 @@
 // branches a push named, and in which worktree each of them is checked out. Plain functions over
 // text, no `$`: the hooks module feeds them the call's output and git's answers.
 
+import { ANSI } from './joblog'
+
 /**
  * The Bash commands after which the branch or its checks may have changed: a checkout, switch or
  * push, also run in another directory through `git -C <path>`, and a new merge or pull request.
  */
 export const MOVES = /\bgit\s+(?:-C\s+\S+\s+)*(?:checkout|switch|push)\b|\bglab\s+mr\s+create\b|\bgh\s+pr\s+create\b/
 
-// A colour code, as git writes it to a terminal that asked for colour.
-const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g
 // One ref line of `git push`: a flag (` `, `+`, `*`, `-`, `!`, `=`), the summary, then
 // `from -> to`. Only an update, a forced update or a new ref counts: a rejected, deleted or
 // up-to-date ref moved nothing.
