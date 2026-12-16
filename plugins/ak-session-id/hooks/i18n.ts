@@ -57,7 +57,8 @@ const EN = {
   details:
     'Above the prompt you see the end of the id. "copy" (key c) or /session-id puts the whole id ' +
     'on the clipboard. In the desktop app that is the local_… id sessions use to message each ' +
-    'other, elsewhere the engine id; /session-id engine copies the engine id even in the app.',
+    'other, elsewhere the engine id; /session-id engine copies the engine id even in the app. ' +
+    'The Mods pane also shows when the session was created and when it was last active.',
   command: "Copy this session's id, or /session-id engine for the engine's",
   usage: 'Usage: /session-id [engine]',
   copy: 'copy',
@@ -77,7 +78,8 @@ const DE: typeof EN = {
     'Über der Eingabe steht das Ende der ID. „kopieren“ (Taste c) oder /session-id legt die ganze ' +
     'ID in die Zwischenablage. In der Desktop-App ist das die local_…-ID, mit der sich Sessions ' +
     'gegenseitig Nachrichten schicken, sonst die Engine-ID; /session-id engine kopiert auch in ' +
-    'der App die Engine-ID.',
+    'der App die Engine-ID. Der Mods-Pane zeigt außerdem, wann die Session erstellt wurde und ' +
+    'wann sie zuletzt aktiv war.',
   command: 'Die ID dieser Session kopieren, oder /session-id engine für die der Engine',
   usage: 'Aufruf: /session-id [engine]',
   copy: 'kopieren',

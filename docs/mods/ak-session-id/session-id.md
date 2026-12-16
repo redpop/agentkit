@@ -33,8 +33,11 @@ prompt:
 
 On the desktop app an id icon stands for the word: `# …4e5f6a`. A press on the id copies it, key `c`
 included: copying is its one action, so no button stands beside it there. The Mods pane shows the
-desktop id and the engine id whole; outside the desktop app the engine id alone. After a copy the
-segment says `✓ copied` for two seconds, then shows the id again.
+desktop id and the engine id whole; outside the desktop app the engine id alone. Below the ids it
+shows when the session was created and when it was last active before this chat started, in local
+time (`2026-12-16 14:03`, in German `16.12.2026, 14:03`). The band never shows the two times. A
+fresh session has no transcript yet, so it shows no last-active row. After a copy the segment says
+`✓ copied` for two seconds, then shows the id again.
 
 When the band is short of room, the segment turns compact: the icon and the last four characters,
 `#5f6a`, the icon and the characters drawn as one. After a copy only the icon turns to a check mark,
@@ -57,5 +60,10 @@ German or English. In German the button reads `kopieren`.
   `CLAUDE_CODE_HOST_SESSION_ID`. Where it is unset, the mod uses the engine id.
 - `/clear`, `/resume` and `/branch` end the chat, and the engine id changes. The mod publishes its
   segment again once the end has passed.
+- **Created** is the session's first launch, also after a resume (`$.session.usage().startedAt`).
+  **Last active** is when the transcript file last changed, read once for each engine id, the first
+  time the mod publishes for it: the chat's own turns write to the file, so a later read would only
+  say "now". After `/clear`, `/resume` or `/branch` the next turn may write to the file before the
+  mod reads it; then the row shows that moment.
 - The line under the prompt is not used: the desktop app does not draw it, so the band is the one
   place both surfaces show.
