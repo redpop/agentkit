@@ -1,0 +1,94 @@
+name: release
+
+# Publishes the GitHub release for a version tag, with that version's CHANGELOG.md section as its
+# notes. Releases are cut locally (`/bump-version`) and end in `git push --follow-tags`; the tag
+# push is what starts this workflow, so nobody creates a release by hand. A watcher of the
+# repository is notified of a published release, never of a bare tag.
+#
+# GitHub creates no push event for tags when more than three tags are pushed at once. A release
+# that also backfills older tags can therefore start nothing. Run it by hand for each such tag:
+#
+#   gh workflow run release.yml -f tag=v1.2.3
+#
+# Running it again for a tag that already has a release replaces the notes and changes nothing
+# else.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to publish, such as v1.2.3
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ inputs.tag || github.ref_name }}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Check the tag name
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a version tag of the form vX.Y.Z."
+            exit 1
+          fi
+
+      # The notes come from CHANGELOG.md as it stands at the tag, not on main.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      - name: Extract the changelog section
+        run: |
+          version=${TAG#v}
+          notes="$RUNNER_TEMP/notes.md"
+          if ! grep -qF "## [$version]" CHANGELOG.md; then
+            echo "::error file=CHANGELOG.md::No '## [$version]' section in CHANGELOG.md at $TAG. Add the section and tag again, or run this workflow by hand once it exists."
+            exit 1
+          fi
+          # Everything between the version's heading and the next '## [' heading, without blank
+          # lines at either end. index() matches the heading as a fixed string: 1.8.0 must not
+          # match 1.80.0.
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { lines[++n] = $0 }
+            END {
+              first = 1; while (first <= n && lines[first] ~ /^[[:space:]]*$/) first++
+              last = n;  while (last >= first && lines[last] ~ /^[[:space:]]*$/) last--
+              for (i = first; i <= last; i++) print lines[i]
+            }
+          ' CHANGELOG.md > "$notes"
+          if ! [ -s "$notes" ]; then
+            echo "::error file=CHANGELOG.md::The '## [$version]' section in CHANGELOG.md is empty."
+            exit 1
+          fi
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Say which release is the latest instead of leaving it to GitHub: a backfilled old
+          # tag would otherwise become "Latest" because its release is the newest one.
+          highest=$(git ls-remote --tags --refs origin 'refs/tags/v*' \
+            | sed 's|.*refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          latest=false
+          [ "$TAG" = "$highest" ] && latest=true
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$NOTES" --latest="$latest"
+            echo "Updated the release for $TAG (latest: $latest)."
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$NOTES" --latest="$latest"
+            echo "Created the release for $TAG (latest: $latest)."
+          fi
