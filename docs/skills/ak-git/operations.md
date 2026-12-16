@@ -110,6 +110,8 @@ The same, with the bump type given explicitly instead of derived.
   cycle and `git checkout v<version>` matches what was released
 - The release range is measured from the last release commit, not the last tag -- an untagged
   release would otherwise make the range span several versions and count their commits again
+- A provider release (`gh release create`) is offered only where the project already publishes
+  them; a project that releases by tag and changelog alone hears nothing of it
 
 ## Related
 

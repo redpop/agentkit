@@ -5,7 +5,8 @@ description: This skill should be used when the user asks to "commit changes", "
 
 # Git Operations
 
-Smart Git operations with intelligent commit messages, change analysis, and PR creation with adaptive descriptions.
+Smart Git operations with intelligent commit messages, change analysis, and PR creation with
+adaptive descriptions.
 
 **Default**: Always uses intelligent commit message generation. Defaults to `commit` operation.
 
@@ -51,7 +52,8 @@ Extract ticket/issue identifier from the current branch name:
 git branch --show-current
 ```
 
-- Match common patterns: `ABC-1234`, `fix/ABC-1234`, `feature/FOO-99_description`, `FOO-123_description`, etc.
+- Match common patterns: `ABC-1234`, `fix/ABC-1234`, `feature/FOO-99_description`,
+  `FOO-123_description`, etc.
 - Regex: extract first match of `[A-Z][A-Z0-9]+-[0-9]+` from branch name
 - If no ticket pattern is found, use standard Conventional Commits without prefix — unless the
   project states its own rule on this point, which then outranks it; see *Message Convention* below
@@ -158,8 +160,10 @@ git diff $MERGE_BASE...HEAD --stat
 
 Classify each commit on the branch into two categories:
 
-- **Feature commits** — implement the purpose of the PR (new functionality, intentional refactors, design changes). These drive the PR description.
-- **Fix-up commits** — iteration noise: lint fixes, typo corrections, code review feedback, rebase conflict resolutions, style cleanups. These are invisible to the reader.
+- **Feature commits** — implement the purpose of the PR (new functionality, intentional refactors,
+  design changes). These drive the PR description.
+- **Fix-up commits** — iteration noise: lint fixes, typo corrections, code review feedback, rebase
+  conflict resolutions, style cleanups. These are invisible to the reader.
 
 Only feature commits inform the PR title and description.
 
@@ -178,7 +182,8 @@ Scale the description depth to the complexity of the change:
 
 - **Lead with value**: First sentence = why this PR exists, not what files changed
 - **Describe the net result, not the journey**: No iteration history, no debugging steps
-- **Explain the non-obvious**: Spend space on things the diff doesn't show — why this approach, what was rejected
+- **Explain the non-obvious**: Spend space on things the diff doesn't show — why this approach,
+  what was rejected
 - **No empty sections**: If a section doesn't apply, omit it entirely
 - **Test plan — only when non-obvious**: Omit for straightforward changes
 
@@ -196,7 +201,8 @@ git remote get-url origin
 | `gitlab.com` or self-hosted GitLab | GitLab | `glab` | `glab mr create --title "..." --description "..."` |
 | Other | Unknown | — | Print push URL, instruct user to create PR/MR manually |
 
-**If the CLI is not installed**, print the PR/MR URL pattern and suggest the user create it manually or install the CLI.
+**If the CLI is not installed**, print the PR/MR URL pattern and suggest the user create it manually
+or install the CLI.
 
 **If a PR/MR already exists** for this branch, report the URL and ask whether to update the description.
 
@@ -274,7 +280,7 @@ A hardcoded list silently skips a file added after the list was written, and tha
 stranded on the old version.
 
 | Marker in the repository | Version lives in |
-| --- | --- |
+|---|---|
 | `package.json` | its `version` field; refresh the lockfile if one is tracked |
 | `Cargo.toml` | `[package] version`, plus `Cargo.lock` |
 | `pyproject.toml` | `[project] version`, or the build backend's own field |
@@ -354,8 +360,17 @@ git push --follow-tags
 ```
 
 `--follow-tags` pushes the annotated tags reachable from what is being pushed, which covers the
-backfilled ones as well. Publishing a provider-side release (`gh release create`) is **not** part of
-this operation — offer it, do not do it unasked.
+backfilled ones as well. Publishing a provider-side release (`gh release create`,
+`glab release create`) is **not** part of this operation. Offer it only where the project already
+publishes them:
+
+```bash
+gh release list --limit 1     # GitHub; on GitLab: glab release list --per-page 1
+```
+
+An empty answer means the project releases by tag and changelog alone. Then do not mention
+provider releases at all: an offer there invites a step the project has never taken. Never create
+one unasked.
 
 ## Output Summary
 
@@ -379,7 +394,8 @@ After completing operations, provide:
 
 If `--push` was used: confirm push success with remote branch info.
 
-If `--force-push` was used: execute `git push --force-with-lease` and confirm push success with remote branch info.
+If `--force-push` was used: execute `git push --force-with-lease` and confirm push success with
+remote branch info.
 
 If `pr` / `ship` was used: report the PR/MR URL.
 
