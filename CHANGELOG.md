@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.80.1] - 2026-12-16
+
+### 🐛 Fixed
+
+- `ak-git` — `--release` offers a GitHub or GitLab release only where the project already
+  publishes them. A project that releases by tag and changelog alone no longer hears of it.
+
 ## [1.80.0] - 2026-12-16
 
 ### ✨ Added
