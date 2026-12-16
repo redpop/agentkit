@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { ConfigRow, EngineInterface, On, Register } from 'claude-code'
+import type { ConfigRow, EngineInterface, On, Register, SessionInfo, SessionUsage } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 
 import { formatTime } from '../hooks/i18n'
@@ -24,8 +24,17 @@ const BAND = {
 } as const
 
 // The engine beneath the plugin: the two ids, a clipboard, and the toasts. `host` null is a
-// session outside the desktop app; `clipboard` false is a surface that cannot copy.
-const engine = (on: On, { host = HOST as string | null, clipboard = true } = {}) => {
+// session outside the desktop app; `clipboard` false is a surface that cannot copy. `times` answers
+// when the session began and when its transcript last changed (no `mtimeMs`: no transcript yet);
+// without it the engine answers neither, as one that lacks them.
+const engine = (
+  on: On,
+  {
+    host = HOST as string | null,
+    clipboard = true,
+    times = undefined as { startedAt: number; mtimeMs?: number } | undefined,
+  } = {},
+) => {
   const toasts: string[] = []
   const copied: { text: string; surface?: string }[] = []
   let id = ENGINE
@@ -46,8 +55,18 @@ const engine = (on: On, { host = HOST as string | null, clipboard = true } = {})
 
     return { value: undefined }
   })
+  let mtimeMs = times?.mtimeMs
+  if (times !== undefined) {
+    on('session.usage', () => ({ value: { startedAt: times.startedAt } as SessionUsage }))
+    on('session.info', () => ({ value: { transcriptPath: '/you/transcript.jsonl' } as SessionInfo }))
+    on('fs.stat', () => {
+      if (mtimeMs === undefined) throw new Error('stat /you/transcript.jsonl failed: ENOENT')
 
-  return { clock, toasts, copied, renew: (next: string) => (id = next) }
+      return { value: { kind: 'file', size: 1, mtimeMs, isLink: false } }
+    })
+  }
+
+  return { clock, toasts, copied, renew: (next: string) => (id = next), touch: (ms: number) => (mtimeMs = ms) }
 }
 
 const start = ($: Engine) => $.session.start({ cwd: '/', surface: null, isInteractive: false })
@@ -319,4 +338,51 @@ test('formatTime writes local time per language', async () => {
   const ms = new Date(2026, 11, 6, 9, 3).getTime()
   expect(formatTime(ms, 'en')).toBe('2026-12-06 09:03')
   expect(formatTime(ms, 'de')).toBe('06.12.2026, 09:03')
+})
+
+const CREATED = new Date(2026, 11, 1, 8, 0).getTime()
+const ACTIVE = new Date(2026, 11, 15, 17, 30).getTime()
+
+test('the card shows when the session was created and last active', OWNED, async ($, on) => {
+  const { toasts } = engine(on, { times: { startedAt: CREATED, mtimeMs: ACTIVE } })
+  await start($)
+
+  expect(segments(toasts).at(-1)?.card).toEqual([
+    { label: 'Desktop id', value: HOST },
+    { label: 'Engine id', value: ENGINE },
+    { label: 'Created', value: '2026-12-01 08:00' },
+    { label: 'Last active', value: '2026-12-15 17:30' },
+  ])
+})
+
+test('a session without a transcript yet has no last-active row', OWNED, async ($, on) => {
+  const { toasts } = engine(on, { times: { startedAt: CREATED } })
+  await start($)
+
+  expect(segments(toasts).at(-1)?.card?.map(row => row.label)).toEqual(['Desktop id', 'Engine id', 'Created'])
+})
+
+test('last active keeps its first value when the segment is published again', OWNED, async ($, on) => {
+  const { clock, toasts, touch } = engine(on, { times: { startedAt: CREATED, mtimeMs: ACTIVE } })
+  await start($)
+
+  touch(ACTIVE + 3_600_000)
+  await sessionId($)
+  await clock.advance(2100)
+  expect(segments(toasts).at(-1)?.card?.at(-1)).toEqual({ label: 'Last active', value: '2026-12-15 17:30' })
+})
+
+test('a new chat reads last active again', OWNED, async ($, on) => {
+  const { clock, toasts, renew, touch } = engine(on, { host: null, times: { startedAt: CREATED, mtimeMs: ACTIVE } })
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  await start($)
+  await clock.settle()
+
+  await $.session.end({ reason: 'clear', sessionId: ENGINE, resume: { id: ENGINE } })
+  await clock.settle()
+  touch(new Date(2026, 11, 16, 9, 5).getTime())
+  renew('aaaaaaaa-0000-4000-8000-000000123456')
+  await $.turn.start({ turnId: 'T1', text: 'hi' })
+  await clock.settle()
+  expect(segments(toasts).at(-1)?.card?.at(-1)).toEqual({ label: 'Last active', value: '2026-12-16 09:05' })
 })

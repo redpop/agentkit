@@ -3,7 +3,7 @@
 
 import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
-import { languageFor, learnLanguage, texts } from './i18n'
+import { formatTime, languageFor, learnLanguage, texts } from './i18n'
 
 const NAME = 'ak-session-id'
 // How much of the id the band shows: enough to tell sessions apart at a glance.
@@ -17,6 +17,10 @@ const COPIED_MS = 2000
 let copiedUntil = 0
 // The engine id the segment was last built from: a turn that finds another publishes again.
 let shownEngine: string | undefined
+// When the transcript last changed before this chat started, and the engine id it was read for.
+// Read once per chat: the chat's own turns write to the transcript, so a later read says "now".
+let lastActive: number | undefined
+let lastActiveFor: string | undefined
 
 type Segment = Parameters<EngineInterface['mods']['segment']>[0]
 
@@ -30,6 +34,26 @@ const pick = async ($: EngineInterface, isEngine: boolean): Promise<string> => {
 }
 
 const tail = (id: string): string => `id …${id.slice(-TAIL)}`
+
+// The transcript's last change, or undefined when there is none yet or it cannot be read.
+const transcriptChanged = async ($: EngineInterface): Promise<number | undefined> => {
+  try {
+    const { transcriptPath } = await $.session.info()
+
+    return transcriptPath ? (await $.fs.stat(transcriptPath)).mtimeMs : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// When the session began, its first launch even after a resume; undefined when unknown.
+const startedAt = async ($: EngineInterface): Promise<number | undefined> => {
+  try {
+    return (await $.session.usage()).startedAt
+  } catch {
+    return undefined
+  }
+}
 
 // Copies the id and says so. Should no clipboard take it, the answer names the whole id and why, so
 // it can be copied by hand.
@@ -46,14 +70,22 @@ const copy = async ($: EngineInterface, isEngine: boolean, surface?: RenderSurfa
 // runs out of room, this segment goes first. On the desktop app an id icon stands for the word,
 // and the card holds both ids whole. For a moment after a copy, a check mark says it landed.
 const segment = async ($: EngineInterface): Promise<Segment> => {
-  const t = texts(await languageFor($))
+  const lang = await languageFor($)
+  const t = texts(lang)
   const shown = await pick($, false)
   const host = await $.env.get('CLAUDE_CODE_HOST_SESSION_ID')
   const engine = await $.session.id()
   shownEngine = engine
+  if (engine !== lastActiveFor) {
+    lastActiveFor = engine
+    lastActive = await transcriptChanged($)
+  }
+  const created = await startedAt($)
   const card = [
     ...(host !== undefined && host !== '' ? [{ label: t.desktopId, value: host }] : []),
     { label: t.engineId, value: engine },
+    ...(created !== undefined ? [{ label: t.created, value: formatTime(created, lang) }] : []),
+    ...(lastActive !== undefined ? [{ label: t.lastActive, value: formatTime(lastActive, lang) }] : []),
   ]
   // On the desktop app the id itself copies: its one action is plain from what it shows.
   const button = { label: t.copy, hotkey: 'c', command: 'session-id', isOnText: true }
