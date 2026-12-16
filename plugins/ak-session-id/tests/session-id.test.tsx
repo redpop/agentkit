@@ -33,6 +33,7 @@ const engine = (
     host = HOST as string | null,
     clipboard = true,
     times = undefined as { startedAt?: number; mtimeMs?: number } | undefined,
+    held = undefined as { id: string; mtimeMs: number } | undefined,
   } = {},
 ) => {
   const toasts: string[] = []
@@ -58,6 +59,9 @@ const engine = (
   let mtimeMs = times?.mtimeMs
   // The transcript is named by the engine id; `stale` keeps naming the file of the id it was set for.
   let stale: string | undefined
+  // `held`: the stat of that id's transcript waits for `release` and then answers its own time.
+  let release = () => {}
+  const gate = new Promise<void>(resolve => (release = resolve))
   if (times !== undefined) {
     on('session.usage', () => {
       if (times.startedAt === undefined) throw new Error('no usage')
@@ -65,7 +69,12 @@ const engine = (
       return { value: { startedAt: times.startedAt } as SessionUsage }
     })
     on('session.info', () => ({ value: { transcriptPath: `/you/${stale ?? id}.jsonl` } as SessionInfo }))
-    on('fs.stat', (_, e) => {
+    on('fs.stat', async (_, e) => {
+      if (held !== undefined && e.path.includes(held.id)) {
+        await gate
+
+        return { value: { kind: 'file', size: 1, mtimeMs: held.mtimeMs, isLink: false } }
+      }
       if (mtimeMs === undefined) throw new Error(`stat ${e.path} failed: ENOENT`)
 
       return { value: { kind: 'file', size: 1, mtimeMs, isLink: false } }
@@ -79,6 +88,7 @@ const engine = (
     renew: (next: string) => (id = next),
     touch: (ms: number | undefined) => (mtimeMs = ms),
     freezePath: () => (stale = id),
+    release: () => release(),
   }
 }
 
@@ -451,4 +461,25 @@ test('without the session start time the card has no created row and is still pu
   await start($)
 
   expect(segments(toasts).at(-1)?.card?.map(row => row.label)).toEqual(['Desktop id', 'Engine id', 'Last active'])
+})
+
+test('a read for an ended chat that finishes late does not replace the new chat\'s value', OWNED, async ($, on) => {
+  const NEW_ACTIVE = new Date(2026, 11, 16, 9, 5).getTime()
+  const { clock, toasts, renew, release, touch } = engine(on, {
+    host: null,
+    times: { startedAt: CREATED, mtimeMs: NEW_ACTIVE },
+    held: { id: ENGINE, mtimeMs: ACTIVE },
+  })
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  const started = start($)
+  await clock.settle()
+
+  renew(NEW_ID)
+  await $.turn.start({ turnId: 'T1', text: 'hi' })
+  // The new chat's own turn writes to its transcript: a second read would say "now".
+  touch(NEW_ACTIVE + 3_600_000)
+  release()
+  await started
+  await clock.settle()
+  expect(segments(toasts).at(-1)?.card?.at(-1)).toEqual({ label: 'Last active', value: '2026-12-16 09:05' })
 })

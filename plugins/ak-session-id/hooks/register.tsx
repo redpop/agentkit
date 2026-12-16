@@ -17,11 +17,10 @@ const COPIED_MS = 2000
 let copiedUntil = 0
 // The engine id the segment was last built from: a turn that finds another publishes again.
 let shownEngine: string | undefined
-// When the transcript last changed before this chat started, and the engine id it was read for.
-// Read once per chat, as early as the chat is known and whether the mod is on or not: the chat's
-// own turns write to the transcript, so a later read says "now".
-let lastActive: number | undefined
-let lastActiveFor: string | undefined
+// When the transcript last changed before each chat started, by engine id (undefined: no
+// transcript yet). Read once per chat, as early as the chat is known and whether the mod is on or
+// not: the chat's own turns write to the transcript, so a later read says "now".
+const lastActive = new Map<string, number | undefined>()
 
 type Segment = Parameters<EngineInterface['mods']['segment']>[0]
 
@@ -48,15 +47,14 @@ const transcriptChanged = async ($: EngineInterface, engine: string): Promise<nu
   }
 }
 
-// Reads the transcript's last change once for each chat. The id is marked read only after the
-// read, so a call that runs meanwhile reads too rather than taking the ended chat's value.
-const noteLastActive = async ($: EngineInterface): Promise<void> => {
-  const engine = await $.session.id()
-  if (engine === lastActiveFor) return
-  const changed = await transcriptChanged($, engine)
-  if (engine === lastActiveFor) return
-  lastActive = changed
-  lastActiveFor = engine
+// Reads the transcript's last change once for each chat and keeps it under that chat's engine id,
+// so a read that ends late lands with its own chat and never replaces another's. Two calls that
+// overlap both read; the first to finish is kept.
+const noteLastActive = async ($: EngineInterface, engine?: string): Promise<void> => {
+  const id = engine ?? (await $.session.id())
+  if (lastActive.has(id)) return
+  const changed = await transcriptChanged($, id)
+  if (!lastActive.has(id)) lastActive.set(id, changed)
 }
 
 // When the session began, its first launch even after a resume; undefined when unknown.
@@ -89,13 +87,14 @@ const segment = async ($: EngineInterface): Promise<Segment> => {
   const host = await $.env.get('CLAUDE_CODE_HOST_SESSION_ID')
   const engine = await $.session.id()
   shownEngine = engine
-  await noteLastActive($)
+  await noteLastActive($, engine)
+  const active = lastActive.get(engine)
   const created = await startedAt($)
   const card = [
     ...(host !== undefined && host !== '' ? [{ label: t.desktopId, value: host }] : []),
     { label: t.engineId, value: engine },
     ...(created !== undefined ? [{ label: t.created, value: formatTime(created, lang) }] : []),
-    ...(lastActive !== undefined ? [{ label: t.lastActive, value: formatTime(lastActive, lang) }] : []),
+    ...(active !== undefined ? [{ label: t.lastActive, value: formatTime(active, lang) }] : []),
   ]
   // On the desktop app the id itself copies: its one action is plain from what it shows.
   const button = { label: t.copy, hotkey: 'c', command: 'session-id', isOnText: true }
