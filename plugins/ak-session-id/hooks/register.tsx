@@ -3,7 +3,7 @@
 
 import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
-import { languageFor, learnLanguage, texts } from './i18n'
+import { formatTime, languageFor, learnLanguage, texts } from './i18n'
 
 const NAME = 'ak-session-id'
 // How much of the id the band shows: enough to tell sessions apart at a glance.
@@ -17,6 +17,10 @@ const COPIED_MS = 2000
 let copiedUntil = 0
 // The engine id the segment was last built from: a turn that finds another publishes again.
 let shownEngine: string | undefined
+// When the transcript last changed before each chat started, by engine id (undefined: no
+// transcript yet). Read once per chat, as early as the chat is known and whether the mod is on or
+// not: the chat's own turns write to the transcript, so a later read says "now".
+const lastActive = new Map<string, number | undefined>()
 
 type Segment = Parameters<EngineInterface['mods']['segment']>[0]
 
@@ -31,6 +35,37 @@ const pick = async ($: EngineInterface, isEngine: boolean): Promise<string> => {
 
 const tail = (id: string): string => `id …${id.slice(-TAIL)}`
 
+// The transcript's last change, or undefined when there is none yet or it cannot be read. The file
+// is named by the engine id: a path that names another id is the ended chat's, not this one's.
+const transcriptChanged = async ($: EngineInterface, engine: string): Promise<number | undefined> => {
+  try {
+    const { transcriptPath } = await $.session.info()
+
+    return transcriptPath?.includes(engine) ? (await $.fs.stat(transcriptPath)).mtimeMs : undefined
+  } catch {
+    return undefined
+  }
+}
+
+// Reads the transcript's last change once for each chat and keeps it under that chat's engine id,
+// so a read that ends late lands with its own chat and never replaces another's. Two calls that
+// overlap both read; the first to finish is kept.
+const noteLastActive = async ($: EngineInterface, engine?: string): Promise<void> => {
+  const id = engine ?? (await $.session.id())
+  if (lastActive.has(id)) return
+  const changed = await transcriptChanged($, id)
+  if (!lastActive.has(id)) lastActive.set(id, changed)
+}
+
+// When the session began, its first launch even after a resume; undefined when unknown.
+const startedAt = async ($: EngineInterface): Promise<number | undefined> => {
+  try {
+    return (await $.session.usage()).startedAt
+  } catch {
+    return undefined
+  }
+}
+
 // Copies the id and says so. Should no clipboard take it, the answer names the whole id and why, so
 // it can be copied by hand.
 const copy = async ($: EngineInterface, isEngine: boolean, surface?: RenderSurface): Promise<string> => {
@@ -44,16 +79,22 @@ const copy = async ($: EngineInterface, isEngine: boolean, surface?: RenderSurfa
 
 // The id as the shared band shows it, with the button that copies it. Low priority: when the band
 // runs out of room, this segment goes first. On the desktop app an id icon stands for the word,
-// and the card holds both ids whole. For a moment after a copy, a check mark says it landed.
+// and the card holds both ids whole and the session's times. For a moment after a copy, a check mark says it landed.
 const segment = async ($: EngineInterface): Promise<Segment> => {
-  const t = texts(await languageFor($))
+  const lang = await languageFor($)
+  const t = texts(lang)
   const shown = await pick($, false)
   const host = await $.env.get('CLAUDE_CODE_HOST_SESSION_ID')
   const engine = await $.session.id()
   shownEngine = engine
+  await noteLastActive($, engine)
+  const active = lastActive.get(engine)
+  const created = await startedAt($)
   const card = [
     ...(host !== undefined && host !== '' ? [{ label: t.desktopId, value: host }] : []),
     { label: t.engineId, value: engine },
+    ...(created !== undefined ? [{ label: t.created, value: formatTime(created, lang) }] : []),
+    ...(active !== undefined ? [{ label: t.lastActive, value: formatTime(active, lang) }] : []),
   ]
   // On the desktop app the id itself copies: its one action is plain from what it shows.
   const button = { label: t.copy, hotkey: 'c', command: 'session-id', isOnText: true }
@@ -142,6 +183,7 @@ export const register: Register = on => {
       argumentHint: '[engine]',
       immediate: true,
     })
+    await noteLastActive($)
     await publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($)))
     $.ui.invalidate('ui.render')
 
@@ -154,7 +196,8 @@ export const register: Register = on => {
   // event.
   on('session.end', async ($, e, next) => {
     $.clock.after(0, () => {
-      publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($)))
+      noteLastActive($)
+        .then(() => publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($))))
         .then(() => $.ui.invalidate('ui.render'))
         .catch(() => {})
     })
@@ -165,6 +208,8 @@ export const register: Register = on => {
   // The id the end's republish read may still be the ended chat's: the next main-loop turn finds
   // the new one and publishes again.
   on('turn.start', async ($, e, next) => {
+    // A chat the end's read missed is read here, the mod on or off.
+    if (e.agentId === undefined) await noteLastActive($)
     if (e.agentId === undefined && shownEngine !== undefined && (await $.session.id()) !== shownEngine) {
       $.clock.after(0, () => {
         publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($)))
