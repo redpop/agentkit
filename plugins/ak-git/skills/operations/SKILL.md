@@ -274,7 +274,7 @@ A hardcoded list silently skips a file added after the list was written, and tha
 stranded on the old version.
 
 | Marker in the repository | Version lives in |
-| --- | --- |
+|---|---|
 | `package.json` | its `version` field; refresh the lockfile if one is tracked |
 | `Cargo.toml` | `[package] version`, plus `Cargo.lock` |
 | `pyproject.toml` | `[project] version`, or the build backend's own field |
@@ -354,8 +354,17 @@ git push --follow-tags
 ```
 
 `--follow-tags` pushes the annotated tags reachable from what is being pushed, which covers the
-backfilled ones as well. Publishing a provider-side release (`gh release create`) is **not** part of
-this operation — offer it, do not do it unasked.
+backfilled ones as well. Publishing a provider-side release (`gh release create`,
+`glab release create`) is **not** part of this operation. Offer it only where the project already
+publishes them:
+
+```bash
+gh release list --limit 1     # GitHub; on GitLab: glab release list --per-page 1
+```
+
+An empty answer means the project releases by tag and changelog alone. Then do not mention
+provider releases at all: an offer there invites a step the project has never taken. Never create
+one unasked.
 
 ## Output Summary
 
