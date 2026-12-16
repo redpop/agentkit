@@ -18,7 +18,8 @@ let copiedUntil = 0
 // The engine id the segment was last built from: a turn that finds another publishes again.
 let shownEngine: string | undefined
 // When the transcript last changed before this chat started, and the engine id it was read for.
-// Read once per chat: the chat's own turns write to the transcript, so a later read says "now".
+// Read once per chat, as early as the chat is known and whether the mod is on or not: the chat's
+// own turns write to the transcript, so a later read says "now".
 let lastActive: number | undefined
 let lastActiveFor: string | undefined
 
@@ -35,15 +36,27 @@ const pick = async ($: EngineInterface, isEngine: boolean): Promise<string> => {
 
 const tail = (id: string): string => `id …${id.slice(-TAIL)}`
 
-// The transcript's last change, or undefined when there is none yet or it cannot be read.
-const transcriptChanged = async ($: EngineInterface): Promise<number | undefined> => {
+// The transcript's last change, or undefined when there is none yet or it cannot be read. The file
+// is named by the engine id: a path that names another id is the ended chat's, not this one's.
+const transcriptChanged = async ($: EngineInterface, engine: string): Promise<number | undefined> => {
   try {
     const { transcriptPath } = await $.session.info()
 
-    return transcriptPath ? (await $.fs.stat(transcriptPath)).mtimeMs : undefined
+    return transcriptPath?.includes(engine) ? (await $.fs.stat(transcriptPath)).mtimeMs : undefined
   } catch {
     return undefined
   }
+}
+
+// Reads the transcript's last change once for each chat. The id is marked read only after the
+// read, so a call that runs meanwhile reads too rather than taking the ended chat's value.
+const noteLastActive = async ($: EngineInterface): Promise<void> => {
+  const engine = await $.session.id()
+  if (engine === lastActiveFor) return
+  const changed = await transcriptChanged($, engine)
+  if (engine === lastActiveFor) return
+  lastActive = changed
+  lastActiveFor = engine
 }
 
 // When the session began, its first launch even after a resume; undefined when unknown.
@@ -68,7 +81,7 @@ const copy = async ($: EngineInterface, isEngine: boolean, surface?: RenderSurfa
 
 // The id as the shared band shows it, with the button that copies it. Low priority: when the band
 // runs out of room, this segment goes first. On the desktop app an id icon stands for the word,
-// and the card holds both ids whole. For a moment after a copy, a check mark says it landed.
+// and the card holds both ids whole and the session's times. For a moment after a copy, a check mark says it landed.
 const segment = async ($: EngineInterface): Promise<Segment> => {
   const lang = await languageFor($)
   const t = texts(lang)
@@ -76,10 +89,7 @@ const segment = async ($: EngineInterface): Promise<Segment> => {
   const host = await $.env.get('CLAUDE_CODE_HOST_SESSION_ID')
   const engine = await $.session.id()
   shownEngine = engine
-  if (engine !== lastActiveFor) {
-    lastActiveFor = engine
-    lastActive = await transcriptChanged($)
-  }
+  await noteLastActive($)
   const created = await startedAt($)
   const card = [
     ...(host !== undefined && host !== '' ? [{ label: t.desktopId, value: host }] : []),
@@ -174,6 +184,7 @@ export const register: Register = on => {
       argumentHint: '[engine]',
       immediate: true,
     })
+    await noteLastActive($)
     await publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($)))
     $.ui.invalidate('ui.render')
 
@@ -186,7 +197,8 @@ export const register: Register = on => {
   // event.
   on('session.end', async ($, e, next) => {
     $.clock.after(0, () => {
-      publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($)))
+      noteLastActive($)
+        .then(() => publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($))))
         .then(() => $.ui.invalidate('ui.render'))
         .catch(() => {})
     })
@@ -197,6 +209,8 @@ export const register: Register = on => {
   // The id the end's republish read may still be the ended chat's: the next main-loop turn finds
   // the new one and publishes again.
   on('turn.start', async ($, e, next) => {
+    // A chat the end's read missed is read here, the mod on or off.
+    if (e.agentId === undefined) await noteLastActive($)
     if (e.agentId === undefined && shownEngine !== undefined && (await $.session.id()) !== shownEngine) {
       $.clock.after(0, () => {
         publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segment($)))

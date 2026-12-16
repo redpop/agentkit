@@ -32,7 +32,7 @@ const engine = (
   {
     host = HOST as string | null,
     clipboard = true,
-    times = undefined as { startedAt: number; mtimeMs?: number } | undefined,
+    times = undefined as { startedAt?: number; mtimeMs?: number } | undefined,
   } = {},
 ) => {
   const toasts: string[] = []
@@ -56,17 +56,30 @@ const engine = (
     return { value: undefined }
   })
   let mtimeMs = times?.mtimeMs
+  // The transcript is named by the engine id; `stale` keeps naming the file of the id it was set for.
+  let stale: string | undefined
   if (times !== undefined) {
-    on('session.usage', () => ({ value: { startedAt: times.startedAt } as SessionUsage }))
-    on('session.info', () => ({ value: { transcriptPath: '/you/transcript.jsonl' } as SessionInfo }))
-    on('fs.stat', () => {
-      if (mtimeMs === undefined) throw new Error('stat /you/transcript.jsonl failed: ENOENT')
+    on('session.usage', () => {
+      if (times.startedAt === undefined) throw new Error('no usage')
+
+      return { value: { startedAt: times.startedAt } as SessionUsage }
+    })
+    on('session.info', () => ({ value: { transcriptPath: `/you/${stale ?? id}.jsonl` } as SessionInfo }))
+    on('fs.stat', (_, e) => {
+      if (mtimeMs === undefined) throw new Error(`stat ${e.path} failed: ENOENT`)
 
       return { value: { kind: 'file', size: 1, mtimeMs, isLink: false } }
     })
   }
 
-  return { clock, toasts, copied, renew: (next: string) => (id = next), touch: (ms: number) => (mtimeMs = ms) }
+  return {
+    clock,
+    toasts,
+    copied,
+    renew: (next: string) => (id = next),
+    touch: (ms: number | undefined) => (mtimeMs = ms),
+    freezePath: () => (stale = id),
+  }
 }
 
 const start = ($: Engine) => $.session.start({ cwd: '/', surface: null, isInteractive: false })
@@ -245,7 +258,7 @@ test('a copy shows a check mark for two seconds, then the id again', OWNED, asyn
   expect(segments(toasts).at(-1)?.text).toBe(`id …${HOST.slice(-6)}`)
 })
 
-test('outside the desktop app the card holds the engine id alone', OWNED, async ($, on) => {
+test('outside the desktop app the card holds the engine id and no desktop id', OWNED, async ($, on) => {
   const { toasts } = engine(on, { host: null })
   await start($)
 
@@ -385,4 +398,57 @@ test('a new chat reads last active again', OWNED, async ($, on) => {
   await $.turn.start({ turnId: 'T1', text: 'hi' })
   await clock.settle()
   expect(segments(toasts).at(-1)?.card?.at(-1)).toEqual({ label: 'Last active', value: '2026-12-16 09:05' })
+})
+
+const NEW_ID = 'aaaaaaaa-0000-4000-8000-000000123456'
+
+test('a chat that starts while the mod is off still shows last active from its start', OWNED, async ($, on) => {
+  const { clock, toasts, renew, touch } = engine(on, { host: null, times: { startedAt: CREATED, mtimeMs: ACTIVE } })
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  await start($)
+  await standIn($, 'off')
+  await clock.settle()
+
+  const before = new Date(2026, 11, 16, 9, 5).getTime()
+  touch(before)
+  renew(NEW_ID)
+  await $.session.end({ reason: 'clear', sessionId: ENGINE, resume: { id: ENGINE } })
+  await clock.settle()
+  await $.turn.start({ turnId: 'T1', text: 'hi' })
+  await clock.settle()
+  touch(before + 3_600_000)
+  await standIn($, 'on')
+  await clock.settle()
+  expect(segments(toasts).at(-1)?.card?.at(-1)).toEqual({ label: 'Last active', value: '2026-12-16 09:05' })
+})
+
+test('a new chat without a transcript yet drops the last-active row', OWNED, async ($, on) => {
+  const { clock, toasts, renew, touch } = engine(on, { host: null, times: { startedAt: CREATED, mtimeMs: ACTIVE } })
+  await start($)
+  await clock.settle()
+
+  touch(undefined)
+  renew(NEW_ID)
+  await $.session.end({ reason: 'clear', sessionId: ENGINE, resume: { id: ENGINE } })
+  await clock.settle()
+  expect(segments(toasts).at(-1)?.card?.map(row => row.label)).toEqual(['Engine id', 'Created'])
+})
+
+test('a transcript path that still names the ended chat is not read for the new one', OWNED, async ($, on) => {
+  const { clock, toasts, renew, freezePath } = engine(on, { host: null, times: { startedAt: CREATED, mtimeMs: ACTIVE } })
+  await start($)
+  await clock.settle()
+
+  freezePath()
+  renew(NEW_ID)
+  await $.session.end({ reason: 'clear', sessionId: ENGINE, resume: { id: ENGINE } })
+  await clock.settle()
+  expect(segments(toasts).at(-1)?.card?.map(row => row.label)).toEqual(['Engine id', 'Created'])
+})
+
+test('without the session start time the card has no created row and is still published', OWNED, async ($, on) => {
+  const { toasts } = engine(on, { times: { mtimeMs: ACTIVE } })
+  await start($)
+
+  expect(segments(toasts).at(-1)?.card?.map(row => row.label)).toEqual(['Desktop id', 'Engine id', 'Last active'])
 })
