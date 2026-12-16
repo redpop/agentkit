@@ -64,6 +64,8 @@ const EN = {
   copiedShort: 'copied',
   desktopId: 'Desktop id',
   engineId: 'Engine id',
+  created: 'Created',
+  lastActive: 'Last active',
   copied: (id: string) => `Copied session id ${id}`,
   notCopied: (id: string, reason: string) => `Session id ${id} (not copied: ${reason})`,
 }
@@ -82,9 +84,25 @@ const DE: typeof EN = {
   copiedShort: 'kopiert',
   desktopId: 'Desktop-ID',
   engineId: 'Engine-ID',
+  created: 'Erstellt',
+  lastActive: 'Zuletzt aktiv',
   copied: (id: string) => `Session-ID ${id} kopiert`,
   notCopied: (id: string, reason: string) => `Session-ID ${id} (nicht kopiert: ${reason})`,
 }
 
 /** The texts of ak-session-id in a language. */
 export const texts = (lang: Lang): typeof EN => (lang === 'de' ? DE : EN)
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+
+/**
+ * A moment in local time, as the language writes it: `2026-12-16 14:03` or `16.12.2026, 14:03`.
+ * Built by hand, not with Intl, so the runtime's locale data cannot change it.
+ */
+export const formatTime = (ms: number, lang: Lang): string => {
+  const d = new Date(ms)
+  const [day, month, year] = [pad(d.getDate()), pad(d.getMonth() + 1), String(d.getFullYear())]
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`
+
+  return lang === 'de' ? `${day}.${month}.${year}, ${time}` : `${year}-${month}-${day} ${time}`
+}

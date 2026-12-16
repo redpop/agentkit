@@ -2,6 +2,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { ConfigRow, EngineInterface, On, Register } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 
+import { formatTime } from '../hooks/i18n'
+
 // Run on its own, ak-session-id finds no ak-mods: the mod is on (fail-open) and draws its own band.
 const HOST = 'local_0a1b2c3d4e5f'
 const ENGINE = 'c0ffee00-0000-4000-8000-00000000beef'
@@ -311,4 +313,10 @@ test('an id that turns current only after the end is published by the next turn'
   await $.turn.start({ turnId: 'T1', text: 'hi' })
   await clock.settle()
   expect(segments(toasts).at(-1)?.text).toBe('id …123456')
+})
+
+test('formatTime writes local time per language', async () => {
+  const ms = new Date(2026, 11, 6, 9, 3).getTime()
+  expect(formatTime(ms, 'en')).toBe('2026-12-06 09:03')
+  expect(formatTime(ms, 'de')).toBe('06.12.2026, 09:03')
 })
