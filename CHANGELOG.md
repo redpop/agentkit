@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.80.0] - 2026-12-16
+
+### ✨ Added
+
+- `ak-session-id` — the mod's card in the Mods pane of the desktop app shows when the session was
+  created and when it was last active before this chat started, in local time. The band stays as
+  it is. A fresh session has no transcript yet and shows no last-active row.
+
+### 🐛 Fixed
+
+- `ak-ci` — a worktree that has pushed but has no merge request yet keeps waiting for one instead
+  of being dropped as closed. `/clear` and a `/resume` inside the chat reset the followed
+  worktrees, as the chat ends.
+- `ak-ci` — each worktree is read through the host of its own remote. A tag push, or a push while
+  the mod is off, no longer counts as a change. A push under another name finds its local branch.
+- `ak-ci` — two changes that share one pipeline each get their own toast and no longer share the
+  first look at it.
+- `ak-ci` — work begun before a `/clear` or a resume no longer writes into the next chat.
+- `ak-ci` — a pushed `HEAD` now resolves to the branch checked out where the push ran. A worktree
+  that pushes again has its host looked up again.
+
 ## [1.79.0] - 2026-12-11
 
 ### ✨ Added
