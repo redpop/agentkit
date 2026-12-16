@@ -18,6 +18,12 @@ CI (`.github/workflows/check.yml`) runs the markdown, JSON and shell checks belo
 and pushes to `main`; it lints only the changed Markdown under `plugins/`. The plugin validate/test
 and type-check steps need a logged-in Claude Code CLI, so they run locally only.
 
+A pushed `v*` tag starts `.github/workflows/release.yml`, which publishes the GitHub release with
+that version's `CHANGELOG.md` section as its notes, or replaces the notes of one that exists. A tag
+without its `## [X.Y.Z]` section fails the run. Nobody creates a release by hand. GitHub starts no
+run when more than three tags are pushed at once: publish each of those with
+`gh workflow run release.yml -f tag=vX.Y.Z`.
+
 **Test a plugin locally:**
 
 ```bash
