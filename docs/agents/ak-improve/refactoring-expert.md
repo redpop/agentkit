@@ -39,4 +39,4 @@ and suggestions for improvements outside the current scope.
 ## Related
 
 - [performance-optimizer](performance-optimizer.md) -- Performance-focused optimization
-- [ak-core:finalize skill](../../../plugins/ak-core/skills/finalize/SKILL.md) -- Task completion workflow
+- [ak-review:finalize](../../skills/ak-review/finalize.md) -- Task completion workflow
