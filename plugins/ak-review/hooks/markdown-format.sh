@@ -35,7 +35,7 @@ fi
 
 # Determine config file to use
 # Priority: 1. Project-specific config, 2. Plugin config, 3. Default
-CONFIG_ARGS=""
+CONFIG_ARGS=()
 FILE_DIR=$(dirname "$FILE_PATH")
 
 # Check for project-specific config files (search up the directory tree)
@@ -65,17 +65,17 @@ if [ "$CURRENT_DIR" = "/" ]; then
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     PLUGIN_CONFIG="$SCRIPT_DIR/config/.markdownlint-cli2.jsonc"
     if [ -f "$PLUGIN_CONFIG" ]; then
-        CONFIG_ARGS="--config \"$PLUGIN_CONFIG\""
+        CONFIG_ARGS=(--config "$PLUGIN_CONFIG")
     fi
 fi
 
 # Try to format the file using markdownlint-cli2
 # First check for Homebrew installation (faster)
 if command -v markdownlint-cli2 &> /dev/null; then
-    eval "markdownlint-cli2 --fix $CONFIG_ARGS \"$FILE_PATH\" 2>/dev/null"
+    markdownlint-cli2 --fix "${CONFIG_ARGS[@]}" "$FILE_PATH" 2>/dev/null
 elif command -v npx &> /dev/null; then
     # Fallback to npx (slower but doesn't require installation)
-    eval "npx -y markdownlint-cli2 --fix $CONFIG_ARGS \"$FILE_PATH\" 2>/dev/null"
+    npx -y markdownlint-cli2 --fix "${CONFIG_ARGS[@]}" "$FILE_PATH" 2>/dev/null
 fi
 
 # Always exit successfully to avoid disrupting Claude Code

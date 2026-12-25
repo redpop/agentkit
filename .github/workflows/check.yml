@@ -59,11 +59,34 @@ jobs:
       - name: ShellCheck hook scripts
         run: shellcheck plugins/*/hooks/*.sh
 
-  # Not here, on purpose:
-  #
-  # plugins (claude plugin validate / test) and typecheck (tsc over the hooks modules).
-  # Both need the Claude Code CLI, and the CLI refuses to run without a login ("Not logged in").
-  # tsc also needs claude-code.d.ts, which is embedded in the CLI binary and only written to disk
-  # when a logged-in session loads the plugin-authoring skill; the npm package does not ship it.
-  # A login would need an API key stored as a repository secret, which this repo does not use.
-  # Run both locally, as described in AGENTS.md.
+  # Neither command needs a login. The CLI version is pinned so that a new release cannot turn an
+  # unrelated pull request red; raise it deliberately.
+  plugins:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Claude Code
+        run: npm install --global @anthropic-ai/claude-code@2.1.358
+      - name: Validate marketplace and plugins
+        run: |
+          status=0
+          for d in . plugins/*/; do
+            claude plugin validate "$d" || { echo "::error::$d failed validation"; status=1; }
+          done
+          exit $status
+      - name: Test hooks modules
+        run: |
+          status=0
+          for d in $(grep -l '"modules"' plugins/*/hooks/hooks.json | sed 's|/hooks/hooks.json||') \
+            plugins/ak-mods/tests/fixture; do
+            claude plugin test "$d" || { echo "::error::$d failed its tests"; status=1; }
+          done
+          exit $status
+
+  # Not here, on purpose: typecheck (tsc over the hooks modules). It needs claude-code.d.ts, which is
+  # embedded in the CLI binary and only written to disk when a logged-in session loads the
+  # plugin-authoring skill; the npm package does not ship it. A login would need an API key stored as
+  # a repository secret, which this repo does not use. Run it locally, as described in AGENTS.md.
