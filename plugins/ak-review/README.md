@@ -26,7 +26,6 @@ task completion workflow, and file validation hooks.
 | markdown-format | After Write/Edit | Auto-formats .md files via markdownlint-cli2 |
 | json-validate | After Write/Edit | Validates JSON syntax |
 | shellcheck-validate | After Write/Edit | Lints shell scripts via ShellCheck |
-| skill-suggestions | After Write/Edit | Suggests relevant AgentKit skills |
 
 The Markdown hook honours a project's own markdownlint config when one exists and only falls back to
 the plugin defaults otherwise — see
