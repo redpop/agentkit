@@ -219,9 +219,11 @@ All skill arguments use `--` prefix for consistency: `--commit`, `--push`, `--sh
 ### Hooks (hooks.json)
 
 Two forms. Shell hooks use the wrapper `{"description": "...", "hooks": {...}}`; the
-`${CLAUDE_PLUGIN_ROOT}` variable resolves to the plugin's absolute directory at runtime, and hook
-scripts must always `exit 0`. A hooks module (`ak-mods` and its mods) names TypeScript files
-instead: `{ "modules": ["./register.tsx"] }`.
+`${CLAUDE_PLUGIN_ROOT}` variable resolves to the plugin's absolute directory at runtime. Hook scripts
+`exit 0`, also when their tool is missing. The one exception is a `PostToolUse` validator with a
+finding Claude should fix: it writes the finding to stderr and exits 2. That blocks nothing, because
+the edit has already happened; stderr from a hook that exits 0 never reaches Claude. A hooks module
+(`ak-mods` and its mods) names TypeScript files instead: `{ "modules": ["./register.tsx"] }`.
 
 ### Mods
 

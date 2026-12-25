@@ -31,6 +31,18 @@ Markdown formatting, JSON syntax, and shell script quality.
 - **Action:** Runs `shellcheck-validate.sh` to lint shell scripts for common issues
 - **Requirements:** `shellcheck` (install via Homebrew or package manager)
 
+## Exit codes
+
+| Hook | Exits 2 when | Otherwise |
+|------|--------------|-----------|
+| Markdown format | never | 0, also when markdownlint reports findings it could not fix |
+| JSON validation | the file is not valid JSON | 0 |
+| ShellCheck validation | ShellCheck reports a finding | 0, also when `shellcheck` is not installed |
+
+These are `PostToolUse` hooks, so exit code 2 does not undo or block the edit. It makes Claude Code
+show the hook's stderr to Claude, which can then correct the file. The JSON hook names the broken
+file there, the ShellCheck hook prints its findings.
+
 ## Configuration
 
 Defined in `plugins/ak-review/hooks/hooks.json`. All command hooks reference scripts via
@@ -133,5 +145,4 @@ Whichever option you pick, exactly one of the two tools should hold the deciding
 ## Best Practices
 
 - Install `markdownlint-cli2` and `shellcheck` before using this plugin for full validation
-- All hook scripts exit 0 to avoid blocking Claude Code even on validation failures
-- Validation output appears in Claude's context so it can self-correct issues
+- No hook here blocks an edit: they run after it. See [Exit codes](#exit-codes) for what Claude sees
