@@ -41,8 +41,7 @@ Markdown formatting, JSON syntax, and shell script quality.
 
 These are `PostToolUse` hooks, so exit code 2 does not undo or block the edit. It makes Claude Code
 show the hook's stderr to Claude, which can then correct the file. The JSON hook names the broken
-file there. The ShellCheck hook prints its findings to stdout, so Claude learns that the check failed
-but not what it found.
+file there, the ShellCheck hook prints its findings.
 
 ## Configuration
 
