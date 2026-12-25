@@ -7,15 +7,15 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/markdown-format.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/markdown-format.sh\""
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/json-validate.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/json-validate.sh\""
           },
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/shellcheck-validate.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/shellcheck-validate.sh\""
           }
         ]
       }
