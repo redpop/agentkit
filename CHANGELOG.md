@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.80.2] - 2026-12-25
+
+### 🔒 Security
+
+- `ak-review` — the Markdown hook no longer executes a command embedded in a file name. A `.md`
+  file whose name contained `$(...)` ran that command as soon as Claude edited it. Update if you
+  work in repositories you do not control.
+
+### 🐛 Fixed
+
+- `ak-review` — the validation hooks start from an install path that contains a space.
+
 ## [1.80.1] - 2026-12-16
 
 ### 🐛 Fixed
