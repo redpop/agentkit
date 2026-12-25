@@ -14,9 +14,10 @@ and domain knowledge bases. Built on the official Claude Code Plugin Architectur
 No build step required — the codebase is Markdown, JSON, and shell scripts, plus nine TSX
 hooks modules (`ak-mods`, `ak-keepwarm`, `ak-session-id`, `ak-usage`, `ak-ci`, `ak-pause`, `ak-showcase`, `ak-todo`, `ak-skills`) that Claude Code loads directly.
 
-CI (`.github/workflows/check.yml`) runs the markdown, JSON and shell checks below on pull requests
-and pushes to `main`; it lints only the changed Markdown under `plugins/`. The plugin validate/test
-and type-check steps need a logged-in Claude Code CLI, so they run locally only.
+CI (`.github/workflows/check.yml`) runs the markdown, JSON, shell and plugin validate/test checks
+below on pull requests and pushes to `main`; it lints only the changed Markdown under `plugins/`.
+The type-check needs declarations that only a logged-in Claude Code session writes to disk, so it
+runs locally only.
 
 A pushed `v*` tag starts `.github/workflows/release.yml`, which publishes the GitHub release with
 that version's `CHANGELOG.md` section as its notes, or replaces the notes of one that exists. A tag
@@ -154,7 +155,7 @@ plugins/{plugin-name}/
 
 | Plugin | Skills | Agents | Extras |
 | -------- | -------- | -------- | -------- |
-| `ak-review` | 9 | - | hooks, markdownlint config, knowledge/ (4 files), own AGENTS.md |
+| `ak-review` | 10 | - | hooks, markdownlint config, knowledge/ (4 files), own AGENTS.md |
 | `ak-git` | 1 | 2 | |
 | `ak-meta` | 4 | 2 | |
 | `ak-improve` | - | 2 | knowledge/ (1 file) |
