@@ -7,7 +7,7 @@ task completion workflow, and file validation hooks.
 
 | Skill | Description |
 |-------|-------------|
-| `coderabbit` | CodeRabbit CLI integration for automated code review |
+| `coderabbit` | Review with the CodeRabbit CLI, when CodeRabbit is asked for by name |
 | `explain` | Explain a code snippet's purpose, mechanics, and notable patterns |
 | `explain-mr` | Walk through a merge request or pull request as an interactive learning unit |
 | `finalize` | Project-specific task completion workflow |
@@ -24,7 +24,7 @@ task completion workflow, and file validation hooks.
 | Hook | Trigger | Action |
 |------|---------|--------|
 | markdown-format | After Write/Edit | Auto-formats .md files via markdownlint-cli2 |
-| json-validate | After Write/Edit | Validates JSON syntax |
+| json-validate | After Write/Edit | Validates JSON syntax; JSONC in `tsconfig*.json` and similar |
 | shellcheck-validate | After Write/Edit | Lints shell scripts via ShellCheck |
 
 The Markdown hook honours a project's own markdownlint config when one exists and only falls back to
@@ -40,5 +40,5 @@ the plugin defaults otherwise — see
 
 ## Requirements
 
-- CodeRabbit CLI (`npm install -g coderabbit`) for code review
+- CodeRabbit CLI (`npm install -g coderabbit`) for `/ak-review:coderabbit`
 - markdownlint-cli2 for markdown formatting (Homebrew or npx)

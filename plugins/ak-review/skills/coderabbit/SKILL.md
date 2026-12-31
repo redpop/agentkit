@@ -1,6 +1,6 @@
 ---
 name: coderabbit
-description: This skill should be used when the user asks for "code review", "run CodeRabbit", "review my changes", needs automated code review with fix application and critical evaluation, or wants to set up a `.coderabbit.yaml` for a project.
+description: This skill should be used when the user names CodeRabbit ("run CodeRabbit", "CodeRabbit review", "review this with CodeRabbit") or wants to set up or change a `.coderabbit.yaml` for a project. It uploads the diff to CodeRabbit, so it is not for a review request that does not name CodeRabbit; the built-in /code-review covers those.
 ---
 
 # CodeRabbit Review
@@ -55,7 +55,17 @@ decide what it covers:
 3. **The base** to compare against
 4. **What the change answers to** — a ticket, a spec, or nothing
 
-**Ask how the session is authenticated first.** The answer decides whether the rest of this check
+**Check that the CLI is there at all**, before the four:
+
+```bash
+command -v coderabbit
+```
+
+If that prints nothing, stop: say that the CodeRabbit CLI is not installed and that nothing was
+reviewed, and offer Claude Code's built-in `/code-review`, which needs no installation and no
+CodeRabbit account. Do not install the CLI and do not switch to the other review unasked.
+
+**Then ask how the session is authenticated.** The answer decides whether the rest of this check
 applies at all:
 
 ```bash
@@ -80,21 +90,12 @@ beyond it: `billingPeriod` reads `{"state":"unavailable","reason":"api_key"}`. *
 unknown on this path even when the key's own organization holds one**, so a missing billing period
 is not evidence of a missing plan. Then skip ahead to the configuration check.
 
-**An API-key session can be fully entitled and still be refused.** Measured 2026-09-22 on CLI 0.7.8
-and 0.8.0, with three separate keys: every review died within seconds at
-`connecting_to_review_service` with `Review organization does not match the authenticated session` —
-in a repository installed in the key's own organization, on a plan that organization holds, while
-`coderabbit usage` answered normally for that same repository and the dashboard recorded the key
-being used. An OAuth login in the same minute reviewed the same working tree successfully.
-
-**Rule out the expected case first.** The same message is no fault at all when the repository
-belongs to a different organization than the key: a key's organization is fixed — `coderabbit auth
-org` refuses to switch it — while a browser login searches every organization it can reach. A
-repository the key's organization has not connected fails on this path by design.
-
-Otherwise there is nothing local to fix. Stop, say that the key path is refused, and ask the
-user to sign in through the browser with `coderabbit auth login` — an interactive step that needs
-them, not one to run on their behalf. Do not burn further runs proving the refusal again.
+**If a review stops with `Review organization does not match the authenticated session`**, check first
+whether the repository belongs to the key's organization. A key's organization is fixed — `coderabbit
+auth org` refuses to switch it — while a browser login searches every organization it can reach, so a
+repository the key's organization has not connected fails here by design. If it does belong there,
+nothing local will fix it: stop, and offer the browser login (`coderabbit auth login`, a step only the
+user can take) as the fallback.
 
 **Any other `authType`** — an OAuth session. Then read the rendered output:
 
@@ -120,9 +121,7 @@ coderabbit auth logout && coderabbit auth login
 
 repairs it, and is the only thing that can — which is why it has to be repeated. **A repair that
 must be reapplied on a schedule is describing its own cause.** An API key takes the cookie out of
-the picture entirely and is the answer for unattended work — but only once the refusal described
-above is resolved; while it stands, the browser login and its daily repair are the only path that
-reviews at all. The full account is in `docs/solutions/`.
+the picture entirely and is the answer for unattended work.
 
 **`coderabbit doctor` will not catch this.** It passed nine checks, authentication included, on a CLI
 with no entitlement; it does not test the plan at all.
