@@ -15,6 +15,11 @@ Executes a CodeRabbit CLI review against uncommitted, committed, or all changes.
 **Flags:** `--type uncommitted|committed|all` (default: uncommitted), `--base <branch>`,
 `--base-commit <sha>`, `--dir <path>`
 
+The skill answers to CodeRabbit by name and to setting up a `.coderabbit.yaml`. A plain "review my
+changes" is left to Claude Code's built-in `/code-review`, because this skill uploads the diff to a
+third party. If the CodeRabbit CLI is not installed, it says so, reviews nothing and offers
+`/code-review` instead.
+
 Before spending a review, the skill checks **how** the session is authenticated. Under an API key
 (`authType: api_key`) there is no organization, plan or seat in the output at all — that block is
 absent by design, so the staleness checks below do not apply and would otherwise fire on every run.
@@ -36,13 +41,12 @@ Two credentials with two lifetimes sit behind one login: a bearer token, measure
 expiry, which keeps identity and the review itself alive, and a cookie session that the seat and
 usage endpoints require and that lives hours. Nothing renews the cookie; only the browser callback
 during `auth login` mints one, which is why `coderabbit auth logout && coderabbit auth login`
-repairs it and why it has to be repeated. **For unattended work, an API key removes the cookie from
-the path entirely** — when the key path works at all, which on 2026-09-22 it did not: every
-review started from an API-key session that day failed immediately with `Review organization does
-not match the authenticated session`, measured on CLI 0.7.8 and 0.8.0, with three keys, in a
-repository installed in the key's own organization. The skill recognises that message, stops, and
-asks you to sign in through the browser instead of hunting for a local cause. `coderabbit doctor`
-catches none of this: nine checks passed, authentication included, on a CLI with no entitlement.
+repairs it and why it has to be repeated. **For unattended work, use an API key:** it removes the
+cookie from the path entirely. A key belongs to one organization, so a repository that organization
+has not connected is refused with `Review organization does not match the authenticated session`; the
+skill recognises that message, stops, and offers the browser login as the fallback.
+`coderabbit doctor` catches none of this: nine checks passed, authentication included, on a CLI with
+no entitlement.
 
 The skill reads the review's own opening lines as well, and stops if a run announces the free
 allowance — the session can go stale between one run and the next. That notice is a late signal,
@@ -89,8 +93,9 @@ Reviews both committed and uncommitted changes in one pass for a full sweep of e
 
 ## When to Use
 
+- You want CodeRabbit in particular, for example as a second opinion after `/code-review`
 - After implementing changes, before committing
-- As part of a task completion workflow
+- As part of a task completion workflow that names CodeRabbit
 - When you want automated review beyond what linting catches
 - Reviewing committed changes on a feature branch
 

@@ -1,10 +1,15 @@
-# Code Security Guidelines
+# Code Security
 
-> Comprehensive security rules for writing secure code across 15+ languages, covering OWASP Top 10 and 28 rule categories.
+> A security checklist for TypeScript web apps with React and Next.js.
 
 ## Overview
 
-Provides proactive and reactive security guidance when writing or reviewing code. Covers critical vulnerabilities (SQL injection, XSS, command injection, path traversal), high-impact issues (insecure crypto, SSRF, JWT, CSRF), infrastructure security (Terraform, Kubernetes, Docker, GitHub Actions), and general best practices. Each category links to a detailed knowledge file with vulnerable/secure code examples.
+Covers the mistakes that type checkers and linters do not see, in eight sections: access control,
+Server Actions and Route Handlers, the server/client boundary, HTML and headers, login and sessions,
+outgoing requests with files and queries, dependencies and CI, and LLM features. The skill follows
+data from where it enters to where it takes effect, then checks the sections that apply.
+
+It holds no list of CVEs. For known vulnerabilities it tells Claude to look up the current advisories.
 
 ## Usage
 
@@ -12,50 +17,35 @@ Provides proactive and reactive security guidance when writing or reviewing code
 /ak-security:code-security [scope or topic]
 ```
 
-This is a guideline skill — it carries no formal flags. It activates automatically (proactive mode) whenever code
-handles user input, authentication, file operations, database queries, network requests, or cryptography. Any trailing
-text in `$ARGUMENTS` is treated as a scope or topic (a file, directory, language, or vulnerability class) that focuses
-which rules to consult.
+No flags. Trailing text names a file, a directory or a topic. Claude also starts the skill on its own
+when it writes or reviews code the checklist covers.
 
 ## Examples
 
 ```text
-/ak-security:code-security
+/ak-security:code-security src/app/api
 ```
 
-Invoked with no arguments — Claude applies the relevant rule categories to whatever code is currently in context (the
-file being written or reviewed).
+Checks the Route Handlers and reports each finding with `file:line`, who can exploit it, and the fix.
 
 ```text
-/ak-security:code-security review src/api for SQL injection and SSRF
+/ak-security:code-security are my Server Actions protected?
 ```
 
-The trailing text scopes the consultation to `src/api` and narrows focus to the SQL Injection and SSRF rule files.
-
-```text
-/ak-security:code-security check this Terraform for least-privilege issues
-```
-
-Directs the skill to the infrastructure rules (Terraform AWS/Azure/GCP) for the HCL in context.
+Narrows the check to access control and Server Actions.
 
 ## When to Use
 
-- Writing code that processes user input or external data
-- Reviewing code for security vulnerabilities
-- Implementing authentication, authorization, or cryptography
-- Configuring infrastructure (Terraform, Kubernetes, Docker)
-- Any code touching databases, file systems, or shell commands
-
-## Best Practices
-
-- Check critical-impact rules first: SQL injection, command injection, XSS, path traversal
-- Use the language-specific priority table to focus on the most relevant rules
-- Read the specific knowledge file for detailed code examples in your language
-- Parameterized queries for SQL, safe APIs instead of shell commands, output encoding for XSS
-- Never hardcode secrets -- use environment variables or secret managers
+- Writing or reviewing code that decides who may read or change data
+- Adding Server Actions, Route Handlers, webhooks or file uploads
+- Setting up login, sessions or a Content Security Policy
+- Building a feature that hands untrusted text to an LLM
+- Writing a GitHub Actions workflow
 
 ## Related
 
-- [llm-security](./llm-security.md) -- security for LLM-specific applications
-- [semgrep](./semgrep.md) -- automated static analysis scanning
-- Based on [Semgrep Skills](https://github.com/semgrep/skills) (MIT License)
+- `/security-review`: Claude Code's own review of the changes on the current branch
+- [`security-guidance`](https://code.claude.com/docs/en/security-guidance): official plugin that checks
+  each edit
+- [`claude-security`](https://code.claude.com/docs/en/claude-security): official plugin for a scan of a
+  whole repository

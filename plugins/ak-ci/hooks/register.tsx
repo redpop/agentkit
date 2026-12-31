@@ -374,9 +374,9 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: 'ci-open', description: 'Open the merge or pull request the band shows, or its checks' })
-    await $.command.register({ name: 'ci-link', description: 'Copy the link ci-open opens' })
-    await $.command.register({ name: 'ci-errors', description: "Put the failed job's log excerpt in the prompt box" })
+    await $.command.register({ name: 'ci-open', description: 'Open the merge or pull request the band shows, or its checks', immediate: true })
+    await $.command.register({ name: 'ci-link', description: 'Copy the link ci-open opens', immediate: true })
+    await $.command.register({ name: 'ci-errors', description: "Put the failed job's log excerpt in the prompt box", immediate: true })
     soon($, watch, gate)
 
     return next(e)

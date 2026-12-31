@@ -251,8 +251,8 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: DRINK, description: 'Mark that you drank water' })
-    await $.command.register({ name: SET, description: 'Set the block or break length: work <minutes> or break <minutes>' })
+    await $.command.register({ name: DRINK, description: 'Mark that you drank water', immediate: true })
+    await $.command.register({ name: SET, description: 'Set the block or break length: work <minutes> or break <minutes>', immediate: true })
     // A session asks the system afresh: `ioreg` may answer now where it did not before.
     pause.canSense = true
     if (!(await isOff(() => $.mods.isOn({ name: NAME })))) {

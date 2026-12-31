@@ -1,33 +1,23 @@
 # ak-security
 
-Security guidelines for writing secure code, building secure LLM applications, and performing static analysis with Semgrep.
+A security checklist for TypeScript web apps with React and Next.js: access control, Server Actions,
+the server/client boundary, XSS and CSP, sessions, outgoing requests, supply chain, and LLM features.
 
 ## Skills
 
 | Skill | Description |
 |-------|-------------|
-| `code-security` | OWASP Top 10, infrastructure security, and coding best practices across 15+ languages (28 rule categories) |
-| `llm-security` | OWASP Top 10 for LLM Applications 2025 — prompt injection, excessive agency, output handling, and more |
-| `semgrep` | Semgrep static analysis — running scans, writing custom rules, taint-mode dataflow analysis |
-
-## Knowledge Base
-
-- **code-security/** — 28 detailed rule files with vulnerable/secure code examples per language
-- **llm-security/** — 10 OWASP LLM rule files with implementation patterns
-- **semgrep/** — Quick reference and workflow guide for custom rule creation
+| `code-security` | Checklist for writing and reviewing security-relevant code; also starts on its own |
 
 ## Usage
 
-```bash
-# Install the plugin
-claude plugin add ak-security
-
-# Use skills
-/ak-security:code-security
-/ak-security:llm-security
-/ak-security:semgrep
+```text
+/plugin install ak-security@ak-marketplace
+/ak-security:code-security src/app/api
 ```
 
-## Attribution
+## What it does not do
 
-Security rules based on [Semgrep Skills](https://github.com/semgrep/skills) by Semgrep, Inc. (MIT License).
+It is a checklist, not a scanner. For the changes on a branch use Claude Code's `/security-review`; for
+a check on every edit install the official `security-guidance` plugin. Neither the checklist nor these
+tools replace a dependency audit.

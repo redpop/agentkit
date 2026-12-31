@@ -23,7 +23,11 @@ Markdown formatting, JSON syntax, and shell script quality.
 
 - **Trigger:** `PostToolUse` on `Write|Edit|MultiEdit`
 - **Action:** Runs `json-validate.sh` to check JSON syntax on written/edited JSON files
-- **Requirements:** Python 3 (`python3 -m json.tool`)
+- **Comments and trailing commas:** accepted in files whose tools read JSONC — `tsconfig*.json`,
+  `jsconfig*.json`, `.vscode/*.json`, `devcontainer.json`, `turbo.json`, `nx.json`, `angular.json`
+  and `deno.json`. `.eslintrc.json` may hold comments but no trailing commas, as ESLint reads it.
+  Every other `.json` file, such as `package.json`, is checked strictly
+- **Requirements:** Python 3 (standard library only)
 
 ### ShellCheck Validation
 
@@ -36,7 +40,7 @@ Markdown formatting, JSON syntax, and shell script quality.
 | Hook | Exits 2 when | Otherwise |
 |------|--------------|-----------|
 | Markdown format | never | 0, also when markdownlint reports findings it could not fix |
-| JSON validation | the file is not valid JSON | 0 |
+| JSON validation | the file is not valid JSON, or not valid JSONC where that is accepted | 0 |
 | ShellCheck validation | ShellCheck reports a finding | 0, also when `shellcheck` is not installed |
 
 These are `PostToolUse` hooks, so exit code 2 does not undo or block the edit. It makes Claude Code

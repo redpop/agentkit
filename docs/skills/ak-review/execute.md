@@ -33,11 +33,13 @@ also caps _startup_ (90 s, override with `AK_REVIEW_STARTUP_GRACE_SECS`) and exi
 has produced no output at all by then — usually because it never reached the model, so there is no
 partial stream and nothing to salvage. An empty stream does not prove that on its own, though; see
 the refusal case below. Reporting it as a timeout sent readers after output that could
-not exist, and cost a full ceiling per attempt. Since that failure is transient, the adapter retries it
-automatically (2 further attempts, `AK_REVIEW_STARTUP_RETRIES`, 60 s apart via
-`AK_REVIEW_RETRY_WAIT_SECS`), so a short stall window passes unnoticed; only `125` is retried, never a
-`124` whose partial output is worth keeping. See the skill's Adapter Reference for the measurements
-behind this and for how to tell the two failures apart in OpenCode's own log.
+not exist, and cost a full ceiling per attempt. One proven cause is an inherited stdin: OpenCode
+waits for the end of one that stays open, which is what a harness hands to its commands. The adapter
+no longer passes its stdin on. Not every earlier stall is proven to have had that cause, so it still
+retries (2 further attempts, `AK_REVIEW_STARTUP_RETRIES`, 60 s apart via
+`AK_REVIEW_RETRY_WAIT_SECS`); only `125` is retried, never a `124` whose partial output is worth
+keeping. The adapter script's header has the measurements and shows how to tell the two failures
+apart in OpenCode's own log.
 
 Two further signals exist, both added after a pair of real failed runs. **Exit `126` means the tool
 itself refused** — a usage quota exhausted mid-run, a spend cap reached, a model unavailable. The
@@ -139,7 +141,9 @@ list is refused before the run. OpenCode declares none, because any list would b
 ```
 
 `tool` and `model` are required from some layer (or via flags) — there's no built-in default. Without
-either, the skill stops and reports exactly which flag or config key to set.
+either, the skill stops and reports exactly which flag or config key to set. It also stops when `tool`
+names no adapter that ships with the plugin, or when `fix_threshold` is not one of `critical`, `high`,
+`medium` and `low`.
 
 `model_overrides` applies settings only when its key is the model actually being used, which is what
 makes a per-model timeout possible: a model that reliably runs longer than the adapter's 20-minute
@@ -219,9 +223,13 @@ that gets killed just short of finishing.
 - Run once with `--report-only` on a new tool/model pairing before trusting the default auto-fix behavior
 - Keep the global config (`~/.claude/ak-review.local.json`) for your personal default, and only add a
   project-local override when a specific repo genuinely needs a different tool or model
-- The OpenCode adapter needs a working, non-interactive-friendly OpenCode permission config first (see
-  the skill's Adapter Reference) — this skill never passes `--auto`. The Codex adapter needs no such
-  preparation: it runs with `--sandbox read-only`, which makes the report-only contract structural
+- No adapter needs a permission config of your own, and none lets the external agent run your tests:
+  the skill does that itself after fixing. Codex runs with `--sandbox read-only`, which makes the
+  report-only contract structural. Claude Code runs with `--restricted`, which ignores settings files,
+  hooks and MCP servers and confines the file tools to the repository; `git diff` can still read a file outside it. OpenCode runs as an agent that may
+  only read, search and call four git subcommands; your own OpenCode rules do not apply to it. **That
+  last one is a guard, not a sandbox** — OpenCode checks commands by their text, and some shell
+  constructs get past it — so use Codex for code you do not trust
 - Codex reports token counts but no monetary cost, so the run summary shows tokens only for that
   adapter — and a codex run killed by a timeout reports no figure at all, because its usage lives
   only in the `turn.completed` event it never got to send
@@ -251,10 +259,12 @@ that gets killed just short of finishing.
 
 - `jq` for the config resolution and output-extraction scripts
 - The external CLI for the adapter you configure, installed and authenticated:
-  - `opencode` for the `opencode` adapter
+  - `opencode` **V1** for the `opencode` adapter (npm `opencode-ai`, 1.x). V2 (`@opencode/cli`)
+    installs the same command with other flags, and the preflight refuses it
   - `codex` for the `codex` adapter (verified against `codex-cli 0.149.0`)
-  - `claude` for the `claude` adapter (verified against Claude Code `2.1.240`), authenticated —
-    the preflight now checks this via `claude auth status` and stops the run rather than letting it
+  - `claude` for the `claude` adapter (verified against Claude Code `2.1.358`), authenticated by
+    `claude auth login` or environment variables; credentials from a settings file (`apiKeyHelper`,
+    `env`) do not reach the run. The preflight checks this and stops the run rather than letting it
     fail as something that looks like a timeout
 
 ## Related

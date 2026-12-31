@@ -7,11 +7,11 @@ for t in whois curl; do
   command -v "$t" >/dev/null 2>&1 || { echo "tlds.sh: $t not found" >&2; exit 1; }
 done
 
-# whois_free <server> <domain> <pattern meaning available>
+# whois_free <server> <domain> <pattern that starts the line meaning available>
 # "taken" only on a domain record; empty, quota or error replies give "?".
 whois_free() {
   out=$(whois -h "$1" "$2" 2>/dev/null)
-  if printf '%s' "$out" | grep -qi "$3"; then echo "free"
+  if printf '%s' "$out" | grep -qiE "^[^a-z0-9]*$3"; then echo "free"
   elif printf '%s' "$out" | grep -qiE "^ *domain( name)?: *$2"; then echo "taken"
   else echo "?"; fi
 }
@@ -32,9 +32,9 @@ for n in "$@"; do
   case $n in
     *[!a-z0-9-]* | "") echo "tlds.sh: skipped invalid name '$n'" >&2; continue ;;
   esac
-  eu=$(whois_free whois.eu "$n.eu" "Status: AVAILABLE")
+  eu=$(whois_free whois.eu "$n.eu" "Status:[[:space:]]*AVAILABLE")
   at=$(whois_free whois.nic.at "$n.at" "nothing found")
-  it=$(whois_free whois.nic.it "$n.it" "AVAILABLE")
+  it=$(whois_free whois.nic.it "$n.it" "Status:[[:space:]]*AVAILABLE")
   ch=$(rdap_free "https://rdap.nic.ch/domain/$n.ch")
   io=$(rdap_free "https://rdap.identitydigital.services/rdap/domain/$n.io")
   org=$(rdap_free "https://rdap.publicinterestregistry.org/rdap/domain/$n.org")

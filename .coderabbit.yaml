@@ -39,21 +39,18 @@ reviews:
     drafts: true
 
   # For the hosted reviewer, anything excluded here is both noise and money —
-  # it bills per reviewed file. Measured 2026-09-19: of 38,032 markdown lines in
-  # the repository, the four exclusions below account for 25,894 — 68%, none of
-  # it logic. For CLI runs the saving does not materialise; see the note above.
+  # it bills per reviewed file, and none of the exclusions below holds logic. For CLI runs the saving does not materialise; see the note above.
   path_filters:
     # Written by the release step, every release, and already reviewed as part
     # of the change it describes. 1,663 lines and growing.
     - "!CHANGELOG.md"
 
-    # Curated domain reference — 62 files across five plugins, of which
-    # ak-security alone contributes 43; 14,918 markdown lines. It changes
+    # Curated domain reference across several plugins. It changes
     # rarely, and when it does it is prose curation rather than logic. Touching
     # one file would otherwise put the whole corpus in scope.
     #
     # To review knowledge deliberately, scope the run instead of removing this
-    # filter: `coderabbit review --dir plugins/ak-security/knowledge`
+    # filter: `coderabbit review --dir plugins/ak-review/knowledge`
     - "!plugins/*/knowledge/**"
 
     # Regression fixtures full of deliberate defects (ak-writing's unslop cases

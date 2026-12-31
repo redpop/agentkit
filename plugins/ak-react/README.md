@@ -7,7 +7,7 @@ React and Next.js development with performance optimization guidelines and code 
 | Skill | Description |
 |-------|-------------|
 | `react-best-practices` | 65 Vercel Engineering performance rules across 8 categories (critical to low impact) |
-| `react-doctor` | Automated code quality scanner with 0-100 scoring and actionable diagnostics |
+| `react-doctor` | Scans changed React code with `react-doctor`, judges the findings, fixes the real ones |
 
 ## Knowledge Base
 
@@ -15,11 +15,10 @@ React and Next.js development with performance optimization guidelines and code 
 
 ## Usage
 
-```bash
-# Install the plugin
-claude plugin add ak-react
+In the Claude Code prompt:
 
-# Use skills
+```text
+/plugin install ak-react@ak-marketplace
 /ak-react:react-best-practices
 /ak-react:react-doctor
 ```

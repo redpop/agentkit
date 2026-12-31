@@ -14,7 +14,8 @@ the commit-prefix style already used on the branch — bracket (`[ABC-1234] feat
 `--release` is the one operation that does not go through the agent: it bumps the version in
 whichever files the project actually carries it in, folds the changelog into a single release
 commit, tags that commit annotated, backfills tags for earlier releases that never got one, and
-pushes with `--follow-tags`.
+pushes with `--atomic --follow-tags`, so a rejected branch keeps its tag back. A cloud session cannot
+push tags; there the skill prepares the release commit and hands you the tag commands.
 
 ## Usage
 
@@ -73,7 +74,7 @@ Resolves the current merge conflicts using surrounding codebase context (`--reso
 
 Cuts a release: derives the bump type from the commits since the last release commit, updates every
 file that carries a version, runs `/ak-meta:changelog --no-commit`, creates one `chore: release
-vX.Y.Z` commit, tags it annotated, and pushes with `--follow-tags` (`--release`).
+vX.Y.Z` commit, tags it annotated, and pushes branch and tag atomically (`--release`).
 
 ```text
 /ak-git:operations --release minor

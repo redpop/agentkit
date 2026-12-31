@@ -32,7 +32,7 @@ echo "$ERRTXT" | grep -q -- "--tool" || fail "case 1: message should mention the
 # Case 2: installed and logged in -> exit 0, silent.
 cat > "$WORK/bin/claude" <<'FAKE'
 #!/bin/bash
-[ "$1" = "auth" ] && { printf '{"loggedIn":true,"authMethod":"claude.ai"}\n'; exit 0; }
+[ "$*" = "--restricted auth status" ] && { printf '{"loggedIn":true,"authMethod":"claude.ai"}\n'; exit 0; }
 printf 'irrelevant output\n'
 exit 3
 FAKE
@@ -45,13 +45,15 @@ set -e
 [ -z "$ERRTXT" ] || fail "case 2: a ready adapter must not emit stderr, got: $ERRTXT"
 
 # Case 3: an explicit logged-out signal blocks, naming the command that fixes it.
+# The fake exits 1 with it, as the real CLI does. It used to exit 0, which hid that
+# the check never fired: `pipefail` turned the 1 into "not logged out".
 # Without this the run proceeds and fails in a way that points elsewhere entirely:
 # measured, an unauthenticated run exits 1 after 28 KB of stream with
 # `subtype: "success"` and `total_cost_usd: 0`, and the report extractor then
 # blames a usage limit, a timeout or a crash.
 cat > "$WORK/bin/claude" <<'FAKE'
 #!/bin/bash
-[ "$1" = "auth" ] && { printf '{"loggedIn":false,"authMethod":"none"}\n'; exit 0; }
+[ "$*" = "--restricted auth status" ] && { printf '{"loggedIn":false,"authMethod":"none"}\n'; exit 1; }
 exit 0
 FAKE
 chmod +x "$WORK/bin/claude"
@@ -68,7 +70,7 @@ echo "$ERRTXT" | grep -q "claude auth login" || fail "case 3: message must name 
 # the failure that removed opencode's auth check.
 cat > "$WORK/bin/claude" <<'FAKE'
 #!/bin/bash
-[ "$1" = "auth" ] && { printf 'error: unknown command\n' >&2; exit 1; }
+[ "$*" = "--restricted auth status" ] && { printf 'error: unknown command\n' >&2; exit 1; }
 exit 0
 FAKE
 chmod +x "$WORK/bin/claude"
@@ -82,7 +84,7 @@ set -e
 # rule, for the likelier shape change.
 cat > "$WORK/bin/claude" <<'FAKE'
 #!/bin/bash
-[ "$1" = "auth" ] && { printf '{"authMethod":"claude.ai"}\n'; exit 0; }
+[ "$*" = "--restricted auth status" ] && { printf '{"authMethod":"claude.ai"}\n'; exit 0; }
 exit 0
 FAKE
 chmod +x "$WORK/bin/claude"

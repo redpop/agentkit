@@ -3,7 +3,7 @@ import type { ConfigRow, EngineInterface, ModelForkResult, On, Register } from '
 import type { Engine } from 'claude-code/testing'
 
 import { clock as clockTime, usd } from '../hooks/fmt'
-import { rewriteCost } from '../hooks/pricing'
+import { priceFor, rewriteCost } from '../hooks/pricing'
 
 // Run on its own, ak-keepwarm finds no ak-mods: the mod is on (fail-open).
 const START = 1_000_000
@@ -862,4 +862,15 @@ test('the own band paints its tone on the desktop app in the theme ak-mods names
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Text', text: /kept warm/ })).toMatchObject({ props: { color: '#a00003' } })
   await ui.unmount()
+})
+
+test('a model is priced by its whole id, an unknown one as the newest of its family', () => {
+  expect(priceFor('claude-opus-5')).toMatchObject({ input: 5, output: 25, read: 0.5 })
+  expect(priceFor('claude-opus-5-5[1m]')).toMatchObject({ input: 4, output: 20, read: 0.2 })
+  expect(priceFor('claude-haiku-4-5-20251001')).toMatchObject({ input: 1, output: 5, read: 0.1 })
+  for (const id of ['claude-haiku-4-5@20251001', 'us.anthropic.claude-haiku-4-5-20251001-v1:0', 'claude-haiku-4-5-latest'])
+    expect(priceFor(id)).toEqual(priceFor('claude-haiku-4-5'))
+  expect(priceFor('claude-opus-5-9')).toEqual(priceFor('claude-opus-5-6'))
+  expect(priceFor('claude-fable-5-9')).toEqual(priceFor('claude-fable-5-2'))
+  expect(priceFor('claude-sonnet-5-9')).toEqual(priceFor('claude-sonnet-5-6'))
 })

@@ -147,7 +147,7 @@ included-review quota, so a re-test after a CLI or service update costs nothing.
 
 CLI 0.9.0, API-key session (`~/.coderabbit/auth.json` last written 2026-09-28, so the key postdates
 the failures above). `coderabbit review --uncommitted --include-untracked` on a one-line untracked
-file in `claude-agent-provisioning` completed in about a minute with "No findings" and no 403.
+file in another repository completed in about a minute with "No findings" and no 403.
 
 What this does not settle: it is one run, with the key that was already logged in rather than a
 freshly created one, so it cannot tell a server-side fix from a CLI 0.9.0 fix. The unattended path

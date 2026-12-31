@@ -142,7 +142,10 @@ Full flow from working tree to open PR/MR in one step.
 ### Step 1: Commit & Push
 
 1. If uncommitted changes exist, run the `commit` operation first (see above)
-2. Detect default branch: `git rev-parse --abbrev-ref origin/HEAD 2>/dev/null` (strip `origin/` prefix)
+2. Detect the default branch with
+   `git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||'`. An empty
+   answer means `origin/HEAD` is not set in this clone; then read it from the remote:
+   `git ls-remote --symref origin HEAD | sed -n 's|^ref: refs/heads/\(.*\)[[:space:]]HEAD$|\1|p'`
 3. If on the default branch with unpushed commits, ask whether to create a feature branch first
 4. Push: `git push -u origin HEAD`
 
@@ -201,6 +204,17 @@ git remote get-url origin
 | `gitlab.com` or self-hosted GitLab | GitLab | `glab` | `glab mr create --title "..." --description "..."` |
 | Other | Unknown | — | Print push URL, instruct user to create PR/MR manually |
 
+**If `gh pr` fails with a 403 that says GraphQL is not available** (Claude Code cloud sessions allow
+only GitHub's REST API), use `gh api` for the same step. `head` needs the owner prefix only in the
+filter:
+
+```bash
+gh api "repos/{owner}/{repo}/pulls?head=<owner>:<branch>&state=open" --jq '.[].html_url'   # exists?
+gh api repos/{owner}/{repo}/pulls -f title="..." -f head=<branch> -f base=<default-branch> \
+  -f body="..." --jq .html_url                                                             # create
+gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -f body="..."                          # update
+```
+
 **If the CLI is not installed**, print the PR/MR URL pattern and suggest the user create it manually
 or install the CLI.
 
@@ -230,9 +244,14 @@ v<version>` does not match what was released and `git log vA..vB` describes the 
 ### Step 1: Find the boundary — the last release commit, not the last tag
 
 ```bash
-git log --format='%H %s' --grep='^chore: release v' -1   # adjust the pattern, see below
+git fetch --tags origin
+git log --format='%H %s' | grep -m 1 -E '^[0-9a-f]+ chore: release v'   # adjust the pattern, see below
 git log <that hash>..HEAD --oneline
 ```
+
+Match the subject, as above, not with `git log --grep`: that searches the whole message, and a merge
+commit that carries a release PR's title in its body would become the boundary. If
+`git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow` first.
 
 The release-commit subject is a convention, not a law. Read the project's own pattern out of its
 history before assuming one:
@@ -337,11 +356,14 @@ the GitHub/GitLab release UIs read.
 version has a changelog entry, so one without a tag is a release nobody can check out:
 
 ```bash
-git log --format='%H %s' --grep='^chore: release v' | while read -r hash subject; do
-  v="${subject##* }"
-  git rev-parse -q --verify "refs/tags/$v" > /dev/null || echo "untagged: $v $hash"
-done
+git log --format='%H %s' | grep -E '^[0-9a-f]+ chore: release v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$' |
+  while read -r hash subject; do
+    v="${subject##* }"
+    git rev-parse -q --verify "refs/tags/$v" > /dev/null || echo "untagged: $v $hash"
+  done
 ```
+
+This needs the tags fetched in Step 1: in a clone without them every old release looks untagged.
 
 Tag each one on **its own** release commit, never on HEAD — a tag on the wrong commit is worse
 than a missing one, because it looks correct:
@@ -356,8 +378,19 @@ Confirm with `git tag --sort=-v:refname | head -5`, and that they are annotated:
 ### Step 8: Push
 
 ```bash
-git push --follow-tags
+git push --atomic --follow-tags
 ```
+
+`--atomic` keeps the tag back when the branch is rejected. Without it the tag is published alone, on
+a commit the branch does not have, and a workflow that starts on tags releases it.
+
+**A Claude Code cloud session cannot push tags**: its proxy accepts branches only
+(`CLAUDE_CODE_REMOTE` is `true` there). Then stop after Step 6, push the release commit on a branch
+and open a PR **titled exactly like the release commit**: a squash merge takes the title as subject,
+and Step 1 finds releases by it. Give the user the commands to run locally after the merge: update the
+default branch, find the release commit on it with Step 1's search, tag that one, push. A squash or
+rebase merge creates a new commit, so a tag on the branch's own commit would point outside the default
+branch.
 
 `--follow-tags` pushes the annotated tags reachable from what is being pushed, which covers the
 backfilled ones as well. Publishing a provider-side release (`gh release create`,
@@ -365,12 +398,13 @@ backfilled ones as well. Publishing a provider-side release (`gh release create`
 publishes them:
 
 ```bash
-gh release list --limit 1     # GitHub; on GitLab: glab release list --per-page 1
+gh api 'repos/{owner}/{repo}/releases?per_page=1' --jq '.[].tag_name'   # GitHub
+glab release list --per-page 1                                          # GitLab
 ```
 
-An empty answer means the project releases by tag and changelog alone. Then do not mention
-provider releases at all: an offer there invites a step the project has never taken. Never create
-one unasked.
+If the command fails, say so and ask; a failure is not an answer. An empty answer means the project
+releases by tag and changelog alone. Then do not mention provider releases at all: an offer there
+invites a step the project has never taken. Never create one unasked.
 
 ## Output Summary
 

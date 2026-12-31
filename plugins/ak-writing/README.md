@@ -13,28 +13,30 @@ German technical documentation short and unambiguous, loosely based on ASD-STE10
 
 ## Knowledge Base
 
-- **word-lists.md** — German and English vocabulary in three tiers, stock phrases, stretched verbs, leak artifacts, microformats
+- **word-lists.md** — German and English vocabulary in three tiers, stock phrases, stretched verbs,
+  leak artifacts, microformats
 - **pattern-catalog.md** — before/after examples for 31 pattern families, German special cases included
-- **clear-docs-rules-de.md** — the German writing rules of `clear-docs-de` with before/after examples
-- **clear-docs-confluence.md** — rewriting a Confluence page with its macros, images and `macro-id`s kept
+- **clear-docs-rules-de.md** — the German writing rules of `clear-docs-de` with before/after
+  examples
+- **clear-docs-confluence.md** — rewriting a Confluence page with its macros, images and
+  `macro-id`s kept
 
 ## Requirements
 
-`clear-docs-de` runs its two scripts with python3 3.9 or later, standard library only. Without python3 it
-checks by hand and uploads nothing to Confluence.
+`clear-docs-de` runs its two scripts with python3 3.9 or later, standard library only. Without
+python3 it checks by hand and uploads nothing to Confluence.
 
 ## Evals
 
-`evals/unslop-cases.md` holds 28 regression cases with expected findings. Nine of them must come back clean,
-so a skill change that overflags fails.
+`evals/unslop-cases.md` holds 28 regression cases with expected findings. Nine of them must come
+back clean, so a skill change that overflags fails.
 
 ## Usage
 
-```bash
-# Install the plugin
-claude plugin add ak-writing
+In the Claude Code prompt:
 
-# Use the skill
+```text
+/plugin install ak-writing@ak-marketplace
 /ak-writing:unslop --check README.md
 /ak-writing:unslop docs/guide.md
 /ak-writing:unslop --rewrite
@@ -43,5 +45,5 @@ claude plugin add ak-writing
 
 ## Attribution
 
-`unslop` is adapted from [unslop_ai](https://github.com/jlwin/unslop_ai) v1.8.4 by Jean-Luc Winkler (MIT). See
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+`unslop` is adapted from [unslop_ai](https://github.com/jlwin/unslop_ai) v1.8.4 by Jean-Luc
+Winkler (MIT). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

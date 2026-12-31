@@ -94,7 +94,7 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: 'showcase', description: t.command, argumentHint: '[tone <tone>]' })
+    await $.command.register({ name: 'showcase', description: t.command, argumentHint: '[tone <tone>]', immediate: true })
     await publish(() => $.mods.isOn({ name: PANE }), async () => $.mods.segment(await segment($)))
 
     return next(e)

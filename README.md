@@ -1,6 +1,6 @@
 # AgentKit
 
-Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — 20 plugins with 28 skills, 8 agents, a mod switcher with keep-warm, session-id, usage, CI, break, showcase, todo and skills mods, and domain knowledge bases for Git workflows, security, React, and more.
+Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — 20 plugins with 26 skills, 8 agents, a mod switcher with keep-warm, session-id, usage, CI, break, showcase, todo and skills mods, and domain knowledge bases for Git workflows, security, React, and more.
 
 ## Plugins
 
@@ -19,7 +19,7 @@ Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/
 | [**ak-pause**](#ak-pause--breaks-at-a-glance) | — | — | Mod: one band segment with the time worked without a break, across sessions (`52 min am Stück`), a water hint with a button, and one nudge per block at a quiet moment |
 | [**ak-react**](#ak-react--react--nextjs-development) | 2 | — | React and Next.js best practices, performance optimization, code scanning |
 | [**ak-review**](#ak-review--quality-assurance) | 10 | — | CodeRabbit review, code explanation, finalize workflow, workflow management, dependency update skill generation, external review delegation, unattended external-tool execution with guided setup, validation hooks |
-| [**ak-security**](#ak-security--security-guidelines) | 3 | — | OWASP security guidelines, LLM security, Semgrep static analysis |
+| [**ak-security**](#ak-security--security-checklist) | 1 | — | Security checklist for React and Next.js apps |
 | [**ak-session-id**](#ak-session-id--copy-the-session-id) | — | — | Mod: `/session-id` copies this session's id for another session's agent; its band segment shows the id's end with a copy button |
 | [**ak-showcase**](#ak-showcase--style-guide-for-mods) | — | — | Mod: a style guide pane with every element, prop and variant a mod can draw, the code under each sample, dummy controls that trigger nothing |
 | [**ak-skills**](#ak-skills--skills-used-in-the-session) | — | — | Mod: which skills this session used and how often, live in a pane (`/skill-log`); a band segment only when you turn it on |
@@ -341,7 +341,7 @@ and automated code quality scanning.
 | Skill | Purpose | Example |
 |-------|---------|---------|
 | [`/ak-react:react-best-practices`](docs/skills/ak-react/react-best-practices.md) | React/Next.js performance optimization (65 rules from Vercel Engineering) | `/ak-react:react-best-practices` |
-| [`/ak-react:react-doctor`](docs/skills/ak-react/react-doctor.md) | Scan React codebase for security, performance, and architecture issues | `/ak-react:react-doctor` |
+| [`/ak-react:react-doctor`](docs/skills/ak-react/react-doctor.md) | Scan changed React code for security, performance, and architecture issues | `/ak-react:react-doctor` |
 
 ### ak-review — Quality Assurance
 
@@ -352,7 +352,7 @@ dimensions, and file validation hooks with markdown formatting.
 
 | Skill | Purpose | Example |
 |-------|---------|---------|
-| [`/ak-review:coderabbit`](docs/skills/ak-review/coderabbit.md) | Run CodeRabbit review on uncommitted or staged changes | `/ak-review:coderabbit` |
+| [`/ak-review:coderabbit`](docs/skills/ak-review/coderabbit.md) | Run the CodeRabbit CLI on local changes and fix what holds up, or set up `.coderabbit.yaml` | `/ak-review:coderabbit` |
 | [`/ak-review:finalize`](docs/skills/ak-review/finalize.md) | Run the task completion workflow (format, simplify, review) | `/ak-review:finalize` |
 | [`/ak-review:workflow`](docs/skills/ak-review/workflow.md) | Generate or audit a task completion workflow | `/ak-review:workflow --audit` |
 | [`/ak-review:deps`](docs/skills/ak-review/deps.md) | Generate or audit a project-specific dependency update skill | `/ak-review:deps --audit` |
@@ -368,7 +368,7 @@ dimensions, and file validation hooks with markdown formatting.
 | Hook | Trigger | Action |
 |------|---------|--------|
 | [markdown-format](docs/hooks/ak-review/validation-hooks.md) | After Write/Edit | Auto-formats .md files via markdownlint-cli2 |
-| [json-validate](docs/hooks/ak-review/validation-hooks.md) | After Write/Edit | Validates JSON syntax |
+| [json-validate](docs/hooks/ak-review/validation-hooks.md) | After Write/Edit | Validates JSON syntax; comments are fine in files such as `tsconfig.json` |
 | [shellcheck-validate](docs/hooks/ak-review/validation-hooks.md) | After Write/Edit | Lints shell scripts via ShellCheck |
 
 #### Knowledge
@@ -380,18 +380,17 @@ dimensions, and file validation hooks with markdown formatting.
 | dependency-update-methodology.md | Transferable dependency-update rules — baseline as numbers, tiering, verify-instead-of-assume, pinning, couplings |
 | project-tooling-detection.md | Shared manifest, config-file and lockfile signals used by `workflow` and `deps` |
 
-### ak-security — Security Guidelines
+### ak-security — Security Checklist
 
-Security guidelines for writing secure code, LLM applications, and
-static analysis scanning.
+Security checklist for TypeScript web apps with React and Next.js: access control, Server Actions, the
+server/client boundary, XSS and CSP, sessions, outgoing requests, supply chain, and LLM features. For a
+review of a branch use Claude Code's `/security-review`.
 
 #### Skills
 
 | Skill | Purpose | Example |
 |-------|---------|---------|
-| [`/ak-security:code-security`](docs/skills/ak-security/code-security.md) | OWASP Top 10 security guidelines for 15+ languages | `/ak-security:code-security` |
-| [`/ak-security:llm-security`](docs/skills/ak-security/llm-security.md) | OWASP Top 10 for LLM Applications security rules | `/ak-security:llm-security` |
-| [`/ak-security:semgrep`](docs/skills/ak-security/semgrep.md) | Semgrep static analysis scanning and custom rule creation | `/ak-security:semgrep` |
+| [`/ak-security:code-security`](docs/skills/ak-security/code-security.md) | Write or review security-relevant code against the checklist | `/ak-security:code-security src/app/api` |
 
 ### ak-writing — Prose Quality
 
@@ -415,31 +414,6 @@ short and unambiguous, loosely based on ASD-STE100.
 | pattern-catalog.md | Before/after examples for 31 pattern families, German special cases included |
 | clear-docs-rules-de.md | German writing rules with before/after examples for `clear-docs-de`, and what its check script checks |
 | clear-docs-confluence.md | Rewriting a Confluence page with its macros, images and `macro-id`s kept |
-
-## Recommended Tools
-
-### Semgrep — Security Scanning
-
-The `ak-security` plugin includes three security skills (`code-security`,
-`llm-security`, `semgrep`) that teach AI agents to write and review secure
-code. The `code-security` and `llm-security` skills work without external
-dependencies — the agent uses the included OWASP knowledge directly.
-
-For the `semgrep` skill, we recommend additionally installing **Semgrep CLI**
-and the **Semgrep MCP Server** for automated static analysis scanning:
-
-```bash
-# Install Semgrep CLI
-brew install semgrep          # or: python3 -m pip install semgrep
-```
-
-The [Semgrep MCP Server](https://github.com/semgrep/semgrep/tree/develop/cli/src/semgrep/mcp) provides tools like
-`semgrep_scan` and `semgrep_findings` to the AI agent:
-
-- **Claude Code**: Run `/plugin`, search for "Semgrep" in the Discover tab, and install
-
-> **Note:** Semgrep is optional. The security skills work without it — the
-> agent reviews code using the OWASP rules without automated scanning.
 
 ## Recommended Plugins
 

@@ -2,10 +2,11 @@
 # Exercises claude-adapter.sh against a fake `claude` on PATH, so the real
 # (expensive) CLI is never called.
 #
-# Case 3 is the one that matters most. Read-only here rests on an ALLOWLIST,
-# not on the permission mode — measured, not assumed: a probe run with
-# `--permission-mode plan` alone successfully created a file. If the allowlist
-# regresses, an unattended agent regains write access to the working tree.
+# Case 3 is the one that matters most. Read-only here rests on three layers, all
+# of them measured against the real CLI: an allowlist (a probe run with
+# `--permission-mode plan` alone created a file), `--restricted` (without it the
+# user's own allow rules add to that list), and a deny rule for git's `--output`.
+# If one regresses, an unattended agent regains write access.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -52,7 +53,7 @@ grep -qx -- "--effort" "$FAKE_ARGV_FILE" && fail "case 2: --effort must be omitt
 # permission mode must never be one that grants edits.
 grep -qx -- "--allowed-tools" "$FAKE_ARGV_FILE" || fail "case 3: --allowed-tools was not passed"
 grep -qx -- "Read" "$FAKE_ARGV_FILE" || fail "case 3: Read is required for a review"
-grep -qx -- "Task" "$FAKE_ARGV_FILE" || fail "case 3: Task is required for sub-agent dispatch"
+grep -qx -- "Agent" "$FAKE_ARGV_FILE" || fail "case 3: Agent is required for sub-agent dispatch"
 grep -qx -- "--disallowed-tools" "$FAKE_ARGV_FILE" || fail "case 3: --disallowed-tools was not passed"
 grep -qx -- "Write" "$FAKE_ARGV_FILE" || fail "case 3: Write must be denied"
 grep -qx -- "Edit" "$FAKE_ARGV_FILE" || fail "case 3: Edit must be denied"
@@ -63,6 +64,18 @@ grep -qx -- "acceptEdits" "$FAKE_ARGV_FILE" && fail "case 3: acceptEdits must ne
 # Bash is a write path that no deny-list can close.
 grep -qx -- "Bash" "$FAKE_ARGV_FILE" && fail "case 3: unrestricted Bash must never be allowed"
 grep -q "Bash(git " "$FAKE_ARGV_FILE" || fail "case 3: scoped read-only git access is required"
+
+# Settings files, hooks and MCP servers of the user and of the reviewed repository
+# must stay out: each of them could widen the allowlist or run code.
+grep -qx -- "--restricted" "$FAKE_ARGV_FILE" || fail "case 3: --restricted was not passed"
+grep -qx -- "--strict-mcp-config" "$FAKE_ARGV_FILE" || fail "case 3: --strict-mcp-config was not passed"
+grep -qx -- "Read,Glob,Grep,Agent,Bash" "$FAKE_ARGV_FILE" || fail "case 3: --tools must name exactly the reading tools, Agent and Bash"
+# `git diff --output=<file>` writes, and the git rules allow it. WebFetch would let
+# text in the reviewed code send files away. Both may appear only as denied.
+DENIED=$(sed -n '/^--disallowed-tools$/,/^--model$/p' "$FAKE_ARGV_FILE")
+ALLOWED=$(sed -n '/^--allowed-tools$/,/^--disallowed-tools$/p' "$FAKE_ARGV_FILE")
+grep -qxF -- "Bash(git *--ou*)" <<< "$DENIED" || fail "case 3: git --output must be denied"
+grep -q "WebFetch" <<< "$ALLOWED" && fail "case 3: WebFetch must not be allowed"
 
 # Case 4: sub-agent forwarding. Without it a killed run salvages nothing,
 # because Claude Code merges sub-agents only at the end.

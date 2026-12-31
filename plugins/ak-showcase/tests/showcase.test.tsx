@@ -43,6 +43,9 @@ const OUTSIDE = [
   'fs.read', 'fs.write', 'fs.list', 'model.complete', 'model.classify', 'model.fork',
 ] as const
 
+// The commands the mod registered in the current test.
+const registered: { name: string; isImmediate: boolean }[] = []
+
 // The engine beneath the plugin: the pane's opening and closing, toasts and the status line, and a
 // record of every event past the pane.
 const engine = (on: On) => {
@@ -53,7 +56,12 @@ const engine = (on: On) => {
   const commands: string[] = []
   const clock = mock.clock(on, { now: 0 })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  registered.length = 0
+  on('command.register', (_, e) => {
+    registered.push({ name: e.name, isImmediate: e.immediate === true })
+
+    return { value: { command: e.name } }
+  })
   on('ui.open', (_, e) => {
     opened.push(e.id)
 
@@ -111,6 +119,13 @@ const showcase = ($: Engine, args = '') =>
     origin: { kind: 'composer' },
     presentation: { isFullscreen: false, columns: 80 },
   })
+
+test('the commands run while a turn is in flight', async ($, on) => {
+  engine(on)
+  await start($)
+  const immediate = registered.filter(one => one.isImmediate).map(one => one.name)
+  for (const name of ['showcase']) expect(immediate).toContain(name)
+})
 
 test('/showcase opens the pane and says so', async ($, on) => {
   const { opened } = engine(on)

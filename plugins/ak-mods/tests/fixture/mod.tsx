@@ -55,7 +55,7 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: 'fixture', description: 'Turn the fixture on and open its pane' })
+    await $.command.register({ name: 'fixture', description: 'Turn the fixture on and open its pane', immediate: true })
     // The tool exists only once the mod is on: here, or when it is switched on.
     if (!(await isOff(() => $.mods.isOn({ name: NAME })))) await $.tool.register(TOOL)
     await publish(() => $.mods.isOn({ name: NAME }), () => $.mods.segment(SEGMENT))

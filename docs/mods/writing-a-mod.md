@@ -98,7 +98,7 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: 'example', description: 'Turn the example on and open its pane' })
+    await $.command.register({ name: 'example', description: 'Turn the example on and open its pane', immediate: true })
     // The tool exists only once the mod is on: here, or when it is switched on.
     if (!(await isOff(() => $.mods.isOn({ name: NAME })))) await $.tool.register(TOOL)
     await publish(() => $.mods.isOn({ name: NAME }), () => $.mods.segment(SEGMENT))
@@ -305,7 +305,7 @@ export const register: Register = on => {
   this.
 - **Every other hook** returns `next(e)` while off, except the mod's own `tool.call` (below).
 - **The mod's own command turns it on**, then does what it does. Commands stay listed while the
-  mod is off.
+  mod is off. Register it with `immediate: true`, or it waits until a running turn has ended.
 - **Model tools are registered once the mod is switched on.** `session.start` registers the tool
   when the mod is on, and the `state.set` hook registers it when the mod is switched on
   (`$.tool.register` works mid-session, from the next prompt on). A tool cannot be unregistered:

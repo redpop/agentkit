@@ -351,8 +351,8 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: 'todo', description: 'Tasks for this session: /todo <text> adds one; /todo alone shows the list' })
-    await $.command.register({ name: 'note', description: 'Notes for this session: /note <text> adds one' })
+    await $.command.register({ name: 'todo', description: 'Tasks for this session: /todo <text> adds one; /todo alone shows the list', immediate: true })
+    await $.command.register({ name: 'note', description: 'Notes for this session: /note <text> adds one', immediate: true })
     // The tool exists only once the mod is on: here, or when it is switched on.
     if (!(await isOff(() => $.mods.isOn({ name: NAME })))) await $.tool.register(TOOL)
     await pruneStale($, await $.clock.now())

@@ -38,10 +38,10 @@ Parse `$ARGUMENTS`:
 
 ### Phase 1: Resolve Configuration and Check the Adapter
 
-Run this, and every other script in this workflow, with the reviewed repository as the working directory
-— `resolve-config.sh` reads the project config layer from the cwd-relative `.claude/ak-review.local.json`,
-so a wrong cwd silently drops that layer and falls back to global with no error (the same requirement the
-Adapter Reference states for the external tool itself).
+Run this, and every other script in this workflow, with the reviewed repository as the working
+directory — `resolve-config.sh` reads the project config layer from the cwd-relative
+`.claude/ak-review.local.json`, so a wrong cwd silently drops that layer and falls back to global
+with no error (the same requirement the Adapter Reference states for the external tool itself).
 
 Run (only pass flags the user actually supplied):
 
@@ -52,7 +52,8 @@ ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/resolve-config.sh \
 
 The script reads `.claude/ak-review.local.json` and `~/.claude/ak-review.local.json` itself. If it exits
 non-zero, print its stderr message verbatim and **stop** — do not guess a tool, model or effort, and
-in particular do not retry the call with the offending value dropped. On success it
+in particular do not retry the call with the offending value dropped. A `tool` without an adapter
+and an unknown `fix_threshold` are refused here too. On success it
 prints resolved JSON:
 `{"tool":..., "model":..., "effort":..., "fix_threshold":..., "timeout_secs":...}`.
 
@@ -132,16 +133,15 @@ Look up the resolved `tool` in the Adapter Reference below and run its adapter:
 
 (Omit `$EFFORT` entirely, not as an empty string, when Phase 1 resolved it to `null`. Likewise omit the
 `AK_REVIEW_TIMEOUT_SECS` prefix entirely when Phase 1 resolved `timeout_secs` to `null` — an unset
-variable is what selects the adapter's own default, and an empty one is a validation error.) If `tool`
-matches no adapter, stop and report which are implemented. The run is long and produces no
-intermediate output; do not babysit it.
+variable is what selects the adapter's own default, and an empty one is a validation error.) The run
+is long and produces no intermediate output; do not babysit it.
 
 **The adapter owns the ceiling, not you.** It enforces its own timeout (20 min,
 `AK_REVIEW_TIMEOUT_SECS`) because a ceiling the caller holds is the one that breaks when a harness
 backgrounds the call and takes the timer with it. Passing `timeout_secs` in the environment does not
 move that ownership: it only tells the adapter which number to enforce, and the enforcement still
-happens inside the adapter where the timer cannot be lost. Pass a generous backstop of your own anyway, but
-treat the exit code as definitive:
+happens inside the adapter where the timer cannot be lost. Pass a generous backstop of your own
+anyway, but treat the exit code as definitive:
 
 | Exit | Meaning | What to do |
 |------|---------|------------|
@@ -313,9 +313,9 @@ file, start_line, end_line, claim, evidence, suggested_fix`).
 
 ### Phase 5: Verify
 
-Follow `/ak-review:advise`'s Phase 2 exactly against the parsed `findings[]`: read the cited file/lines
-for each finding, check the claim against the real code, assign a verdict (`confirmed | false_positive |
-needs_more_context | uncertain`).
+Follow `/ak-review:advise`'s Phase 2 exactly against the parsed `findings[]`: read the cited
+file/lines for each finding, check the claim against the real code, assign a verdict (`confirmed |
+false_positive | needs_more_context | uncertain`).
 
 **If Phase 3b consolidated successfully**, treat its output as an ordinary report: it has a
 `findings[]` block with severities, so Phase 5 and Phase 6 work normally — while remembering that the
@@ -337,10 +337,10 @@ For findings with verdict `confirmed` **and** `severity` at or above the resolve
 (Apply / Adapt / Skip). Everything else — other verdicts, or `confirmed` below the threshold — is left
 untouched and recorded for the summary with its reason.
 
-A claim recovered via Phase 3's salvage path carries no `severity`, so `fix_threshold` cannot gate it —
-Phase 5's manual verification stands in for that gate instead. A salvaged claim Phase 5 judged genuine
-gets the same Apply/Adapt/Skip framework as a normal confirmed finding; one it could not verify, or
-judged not genuine, is left untouched and recorded like everything else.
+A claim recovered via Phase 3's salvage path carries no `severity`, so `fix_threshold` cannot gate
+it — Phase 5's manual verification stands in for that gate instead. A salvaged claim Phase 5 judged
+genuine gets the same Apply/Adapt/Skip framework as a normal confirmed finding; one it could not
+verify, or judged not genuine, is left untouched and recorded like everything else.
 
 ### Phase 7: Validate (skip if `--report-only`)
 
@@ -355,7 +355,8 @@ Produce one compact report, in the language of the invoking session:
 - Findings by verdict and severity (counts) for `findings[]`; a separate count of salvaged claims, if
   Phase 3 took that path, noting they carry no severity
 - What was fixed, one line each with the reason it qualified
-- What was skipped, one line each with the reason (false positive / below threshold / needs context / uncertain)
+- What was skipped, one line each with the reason (false positive / below threshold / needs context
+  / uncertain)
 - Validation result (tests/lint pass?), only if Phase 7 ran
 - Cost and tokens from `$COST_FILE`. **Report only what the file actually contains.** Zero and "not
   measured" are different claims and only one is true — never print `USD 0.00` or `0 tokens` for a
@@ -368,9 +369,10 @@ Produce one compact report, in the language of the invoking session:
     `subagent_sessions`. Report the partial figure **as** partial and name what is missing: "at least
     USD 0.86; the cost of 2 sub-agent sessions is not reported by the tool" — never as the run's cost.
     Measured, the difference has been a factor of 2.7
-- The path to `$RAW_OUTPUT_FILE` — it is kept on disk after the run (see Notes) and this is the only place
-  that path is surfaced to the user; without it, re-running `/ak-review:advise` against the kept output
-  means hunting for a `/tmp/ak-review-execute/<timestamp>/` directory rather than reading it off the report
+- The path to `$RAW_OUTPUT_FILE` — it is kept on disk after the run (see Notes) and this is the only
+  place that path is surfaced to the user; without it, re-running `/ak-review:advise` against the
+  kept output means hunting for a `/tmp/ak-review-execute/<timestamp>/` directory rather than
+  reading it off the report
 
 No raw JSON dump in the final message — this is the human-facing digest.
 
@@ -416,17 +418,26 @@ below.
   silently narrows valid runs. A value opencode does not understand therefore still reaches it. What
   no longer does is a value written for _another_ adapter: that is caught by the tool an `effort` is
   keyed or configured against, which needs no value list — see Configuration.
-- **Prerequisite:** an `opencode.jsonc` permission config that allows non-interactive bash for
-  read-only/test/lint commands, with destructive ones gated to `"ask"`. This skill never passes
-  `--auto`; if a run stalls, fix the permission config rather than reaching for it.
-- **Preflight checks PATH only, never authentication** — deliberately, and do not add it back
-  without a machine-readable signal. `codex` and `claude` both have one and both check; opencode
-  still does not. The script header records what the parsing attempt cost.
+- **OpenCode V1 only** (npm `opencode-ai`, 1.x). V2 (`@opencode/cli`) installs the same command with
+  other flags and tool names; the preflight reads `opencode --version` and refuses it.
+- **The adapter sets the permissions; no `opencode.jsonc` is needed.** OpenCode allows edits and bash
+  by default, so "report-only" used to rest on the prompt alone. The adapter now denies everything
+  except reading, searching, sub-agents and `git diff`/`log`/`show`/`status`, and it overrides the
+  user's own rules, stricter ones included. The review therefore cannot run tests or linters; Phase 7
+  does that. This skill never passes `--auto`.
+- **Those permissions are a guard, not a sandbox.** OpenCode matches the commands it parses out of a
+  shell line and nothing else in it, so a bare `> file` or an `export GIT_EXTERNAL_DIFF=…` ahead of
+  `git diff` still gets through (measured on 1.19.6). Use `codex` for code you do not trust.
+- **Preflight checks PATH and the version, never authentication** — deliberately, and do not add
+  that back without a machine-readable signal. `codex` and `claude` both have one and both check;
+  opencode still does not. The script header records what the parsing attempt cost.
 - **Run it with the reviewed repository as the working directory.** Paths outside the cwd are
-  **auto-rejected, not prompted**, in non-interactive mode, so the review silently proceeds without
-  reading them and still exits 0. Those rejections appear only on stderr (as `auto-rejecting`), which
-  the adapter captures to `<raw-output-file>.stderr` and warns about. **Check that warning before
-  trusting a report** — a silently uninformed review is this adapter's most dangerous failure.
+  **auto-rejected, not prompted**, in non-interactive mode, and the run still exits 0 — having gone
+  on without them, or having ended right there (seen on 1.19.6). Those rejections appear only on
+  stderr (as `auto-rejecting`), which the adapter captures to `<raw-output-file>.stderr` and warns
+  about. A call that the read-only rules block shows only in the JSON stream, as a failed tool call;
+  the adapter counts those and warns too. **Check both warnings before trusting a report** — a
+  silently uninformed review is this adapter's most dangerous failure.
 - **Three distinct failures, and they need different advice.** Exit `124` = ran, then hung: a
   partial stream exists and is worth salvaging. Exit `125` = produced nothing at all: it never
   reached the model, nothing to recover, and it is usually transient. Exit `126` = the tool
@@ -441,14 +452,13 @@ below.
   hours.
   stderr is therefore consulted while the stream is empty, and a refusal found there wins over the
   stall heuristic, skips the retries and carries `retry-after` into the message. It cannot outrank
-  `124` or a refusal in the stream: with any output present, those are the better evidence. This is
-  safe only because a genuine stall writes **nothing** to stderr either — the same silence that
-  made the stall so hard to diagnose is what makes stderr usable as a signal.
-- **The startup stall is transient and retried automatically** (2 attempts, 60s apart). Exit `125`
-  therefore means every attempt stalled. Upstream bug, unidentified; database, config, plugins, stale
-  processes and concurrent instances were each ruled out by measurement. It comes in windows of minutes
-  during which everything stalls — **so any comparison without a control run in the same minute will
-  produce a confident, wrong answer.** That has misled two investigations already.
+  `124` or a refusal in the stream: with any output present, those are the better evidence. A
+  stalled run writes ordinary log lines to stderr, so only refusal wording counts, never a bare `429`.
+- **An inherited stdin is a proven cause of the startup stall, and the adapter now rules it out.**
+  `opencode run` waits for the end of a stdin that stays open, which is what a harness hands to the
+  commands it starts; measured on 1.19.6, that stalled every time and `/dev/null` never did. This
+  does not prove that every earlier stall had that cause, so the startup probe and its automatic
+  retries stay (2 further attempts, 60s apart), and exit `125` still means every attempt stalled.
 - **Sub-agent cost is not in the stream, so a run that used them has no total.** Sub-agents run in
   their own sessions and opencode emits `step_finish` only for the session that produced it — summing
   the stream yields the parent's spend alone. Measured on a four-dimension review: 23 `step_finish`
@@ -476,9 +486,9 @@ OpenAI's Codex CLI. Verified against `codex-cli 0.149.0`.
 - **Prerequisite: the working directory must be a git repository.** Codex refuses otherwise, and the
   adapter withholds `--skip-git-repo-check` on purpose: reviewing an untracked directory is almost always
   a wrong cwd. Only affects `--path`/`--all` runs aimed outside a repo.
-- **Read-only is structural:** the adapter passes `--sandbox read-only`, so the agent cannot write even if
-  told to. Never relax this. It also passes `--ignore-user-config`, which keeps MCP servers, hooks and
-  plugins from crowding out the review's own context.
+- **Read-only is structural:** the adapter passes `--sandbox read-only`, so the agent cannot write
+  even if told to. Never relax this. It also passes `--ignore-user-config`, which keeps MCP servers,
+  hooks and plugins from crowding out the review's own context.
 - **Preflight checks authentication too** — legitimate because `codex login status` exits `0`/`1`
   rather than requiring output to be parsed. `claude` meets the same bar by a different route (JSON
   with a boolean); `opencode` still meets neither.
@@ -487,29 +497,37 @@ OpenAI's Codex CLI. Verified against `codex-cli 0.149.0`.
   reports no cost rather than printing a zero. That makes the token count this adapter's only figure,
   and a killed run has none: usage lives solely in `turn.completed`, verified absent end to end on a
   real timed-out stream, so tokens come back `null` too and the run reports nothing at all.
-- **A killed run usually salvages nothing.** No sub-agents: the answer comes as one `agent_message` at the
-  very end, so a killed run holds only reasoning and command output — scratch work, not findings, and it
-  must never reach Phase 5 as though it were. The report extractor exits non-zero to say so.
+- **A killed run usually salvages nothing.** No sub-agents: the answer comes as one `agent_message`
+  at the very end, so a killed run holds only reasoning and command output — scratch work, not
+  findings, and it must never reach Phase 5 as though it were. The report extractor exits non-zero
+  to say so.
 
 ### `claude`
 
-Anthropic's Claude Code, headless. Verified against `2.1.240`.
+Anthropic's Claude Code, headless. Flags and permissions verified against `2.1.358`; the cost figures
+below were measured on `2.1.240`.
 
 - `model` — an alias (`opus`, `sonnet`) or full name (`claude-opus-5`) · `effort` — Claude Code's own
   `--effort`, with the accepted values in `claude-efforts.sh`. It is **not** codex's enum: `none` and
   `minimal` are missing from it, and are the values a config written for codex trips over here.
-- **Read-only rests on an allowlist, not the permission mode.** Measured: `--permission-mode plan` alone
-  still allowed a file to be created. The adapter allows only reading tools plus four read-only `git`
-  invocations, and denies `Write`/`Edit`/`NotebookEdit`. **Never grant `Bash` wholesale** — an
-  unrestricted shell is a write path no deny-list can close.
+- **Read-only takes three layers; the allowlist alone did not hold.** The adapter allows only reading
+  tools, sub-agents and four `git` subcommands. `--restricted --strict-mcp-config` keeps out settings
+  files, hooks and MCP servers, because an allow rule in the user's own settings adds to that list, and
+  confines the file tools to the working directory. A deny rule covers git's `--output`, which writes
+  a file. **`git diff` still reads files outside it**, since it compares any two paths. `WebFetch` is
+  not available, so what is read can end up in the report and at the model provider, not elsewhere.
+  **Never grant `Bash` wholesale** — an unrestricted shell is a write path no deny-list can close.
+- **Credentials from a settings file do not reach the run** (`apiKeyHelper`, `env`), because
+  `--restricted` ignores those files. A `claude auth login` session and environment variables do.
 - **Sub-agents work headless**, so a `124` is salvageable via `claude-extract-subagents.sh`. They are
   identified solely by `parent_tool_use_id` being set.
-- **Preflight checks authentication too**, via `claude auth status`, which prints JSON with a boolean
-  `loggedIn` — a machine-readable signal Claude Code did not offer when this adapter was written. Only
-  an explicit `false` blocks; unparseable output passes, because being unable to answer the
-  question is not the same as answering it "no". The check is worth having because an unauthenticated run does
-  **not** fail legibly: measured, it exits 1 after 28 KB of stream with `subtype: "success"` and
-  `total_cost_usd: 0`, and the report extractor then blames a usage limit, a timeout or a crash.
+- **Preflight checks authentication too**, via `claude --restricted auth status`, which prints JSON
+  with a boolean `loggedIn` — a machine-readable signal Claude Code did not offer when this adapter
+  was written. Only an explicit `false` blocks; unparseable output passes, because being unable to
+  answer the question is not the same as answering it "no". The check is worth having because an
+  unauthenticated run does **not** fail legibly: measured, it exits 1 after 28 KB of stream with
+  `subtype: "success"` and `total_cost_usd: 0`, and the report extractor then blames a usage limit,
+  a timeout or a crash.
 - **No model listing**, so `/ak-review:setup` asks for the name.
 - **Cost is reported in money** (`total_cost_usd`), unlike codex, and it **does** include sub-agent
   spend — measured on a one-sub-agent probe, where `modelUsage`'s `costUSD` matched `total_cost_usd`
@@ -528,8 +546,8 @@ Anthropic's Claude Code, headless. Verified against `2.1.240`.
   instantly. **The cap is a ceiling, not a guarantee:** spend is checked between turns, so a run stops
   just after exceeding it, overshooting by up to one turn's cost. A cap below the price of one turn
   cannot bind at all and is flagged. For a hard limit, use the Anthropic Console's spend controls.
-- **Hitting the cap produces no report** (`result: null`), which the adapter reports explicitly so it is
-  not mistaken for an empty review. Finished sub-agents remain salvageable.
+- **Hitting the cap produces no report** (`result: null`), which the adapter reports explicitly so
+  it is not mistaken for an empty review. Finished sub-agents remain salvageable.
 - **A denied tool call does not fail the run** — Claude Code records it in `permission_denials` and
   carries on, so an uninformed review still exits 0. The adapter counts them and warns.
   **Check that warning before trusting a report.**
@@ -542,7 +560,8 @@ Anthropic's Claude Code, headless. Verified against `2.1.240`.
 Resolved by `scripts/resolve-config.sh`, precedence CLI flags > project file > global file:
 
 - Project: `.claude/ak-review.local.json` (gitignore this — it's machine/account-specific)
-- Global: `~/.claude/ak-review.local.json` (portable — copy it to another machine, e.g. a remote server, to carry the same defaults)
+- Global: `~/.claude/ak-review.local.json` (portable — copy it to another machine, e.g. a remote
+  server, to carry the same defaults)
 
 ```json
 {
@@ -560,7 +579,9 @@ Resolved by `scripts/resolve-config.sh`, precedence CLI flags > project file > g
 ```
 
 `tool` and `model` are required (from some layer, or via flags) — there is no built-in default, so
-installing or updating this plugin never forces a specific tool or model on anyone. `fix_threshold`
+installing or updating this plugin never forces a specific tool or model on anyone. `tool` must name
+an adapter that ships with this plugin: it becomes part of a script path, and the project file belongs
+to the reviewed repository. `fix_threshold` is one of `critical`, `high`, `medium`, `low` and
 defaults to `high` if unset anywhere. `effort` has no default; if unresolved, the adapter is invoked
 without an effort flag — which hands the choice to the tool or its provider, see below.
 A resolved one is checked against the adapter's `<tool>-efforts.sh` before
@@ -602,11 +623,11 @@ that number in exactly one place.
 
 ### Per-model overrides
 
-`model_overrides` maps a model id to settings that apply **only when that model is the resolved one**.
-It exists because runtime limits are a property of the model, not of the setup: a model that reliably
-needs longer than the adapter's ceiling would otherwise force a global timeout that makes every faster
-model's hang cost that much more to detect. The example above is that case — a slower model gets 1800 s,
-everything else keeps 1200 s.
+`model_overrides` maps a model id to settings that apply **only when that model is the resolved
+one**. It exists because runtime limits are a property of the model, not of the setup: a model that
+reliably needs longer than the adapter's ceiling would otherwise force a global timeout that makes
+every faster model's hang cost that much more to detect. The example above is that case — a slower
+model gets 1800 s, everything else keeps 1200 s.
 
 An entry may set `effort`, `fix_threshold` and `timeout_secs`, and nothing else. Setting one to
 `null` **unsets** the inherited value rather than overriding it with a value — which is how a per-model
@@ -673,4 +694,5 @@ Two things the table cannot convey, both measured:
 
 - [delegate](../delegate/SKILL.md) -- Phase 2 of this skill follows delegate's prompt-building logic
 - [advise](../advise/SKILL.md) -- Phase 5 of this skill follows advise's verification logic
-- [coderabbit](../coderabbit/SKILL.md) -- Phase 6 of this skill reuses coderabbit's fix decision framework; coderabbit is the CodeRabbit-specific equivalent of this more general skill
+- [coderabbit](../coderabbit/SKILL.md) -- Phase 6 of this skill reuses coderabbit's fix decision
+  framework; coderabbit is the CodeRabbit-specific equivalent of this more general skill

@@ -14,13 +14,15 @@ trap 'rm -rf "$WORK"' EXIT
 PROMPT="$WORK/prompt.md"
 echo "review this" > "$PROMPT"
 
-# Fake `opencode`: records its argv, emits the configured stdout/stderr, and
+# Fake `opencode`: records its argv and permission environment, emits the configured stdout/stderr, and
 # exits with the configured code. Behaviour is driven by env vars so each case
 # can reuse the same binary.
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/opencode" <<'FAKE'
 #!/bin/bash
 printf '%s\n' "$@" > "$FAKE_ARGV_FILE"
+printf '%s' "$OPENCODE_PERMISSION" > "$FAKE_ARGV_FILE.permission"
+printf '%s' "$OPENCODE_CONFIG_CONTENT" > "$FAKE_ARGV_FILE.config"
 [ -n "${FAKE_STDOUT:-}" ] && echo "$FAKE_STDOUT"
 [ -n "${FAKE_STDERR:-}" ] && echo "$FAKE_STDERR" >&2
 exit "${FAKE_EXIT:-0}"
@@ -43,6 +45,48 @@ grep -q '{"type":"text"}' "$OUT" || fail "case 1: stdout was not captured to the
 grep -qx -- "--variant" "$FAKE_ARGV_FILE" || fail "case 1: --variant was not passed in the 4-arg form"
 grep -qx -- "high" "$FAKE_ARGV_FILE" || fail "case 1: the effort value was not passed"
 grep -qx -- "--auto" "$FAKE_ARGV_FILE" && fail "case 1: --auto must never be passed"
+
+# Case 1b: the permissions the run starts with. opencode's own default allows
+# edits and bash, so an agent told to report only could still change the repo.
+# Order matters, because the last matching rule wins: the broad deny has to come
+# first and the denies for `--output` and redirection last.
+PERM="$FAKE_ARGV_FILE.permission"
+jq -e '.["*"] == "deny" and .edit == "deny" and .webfetch == "deny"' "$PERM" > /dev/null \
+  || fail "case 1b: edit, webfetch and everything unnamed must be denied"
+jq -e '(.bash | to_entries) as $r
+  | $r[0] == {key: "*", value: "deny"}
+    and ([$r[] | select(.value == "allow") | .key] == ["git diff *", "git log *", "git show *", "git status *"])
+    and ($r[-2:] == [{key: "*--ou*", value: "deny"}, {key: "*>*", value: "deny"}])' "$PERM" > /dev/null \
+  || fail "case 1b: bash must allow read-only git only, with the --output and redirection denies last"
+
+# Case 1c: the review runs as an agent the configuration does not know, because
+# opencode merges OPENCODE_PERMISSION into the user's rules instead of replacing
+# them: a user's own `"touch *": "allow"` survived it. The only sub-agent it may
+# start is as restricted, and cannot start more.
+AGENT=$(grep -xA1 -- "--agent" "$FAKE_ARGV_FILE" | tail -1)
+CONF="$FAKE_ARGV_FILE.config"
+[ -n "$AGENT" ] || fail "case 1c: --agent was not passed"
+jq -e --arg a "$AGENT" --slurpfile p "$PERM" '
+  .agent[$a] == {mode: "primary", permission: $p[0]}
+  and .agent[$a + "-worker"].mode == "subagent"
+  and .agent[$a + "-worker"].permission == ($p[0] + {task: "deny"})
+  and $p[0].task == {"*": "deny", ($a + "-worker"): "allow"}' "$CONF" > /dev/null \
+  || fail "case 1c: the review agent and its worker must carry the restrictive permissions"
+
+# Case 1d: a looser OPENCODE_PERMISSION from the user is overridden, while other
+# settings in OPENCODE_CONFIG_CONTENT survive: a provider may be defined there.
+OUT="$WORK/case1d.jsonl"
+FAKE_STDOUT='{"type":"text"}' OPENCODE_PERMISSION='{"edit":"allow","bash":"allow"}' \
+  OPENCODE_CONFIG_CONTENT='{"provider":{"mine":{}}}' \
+  bash "$SCRIPT" "$PROMPT" some/model high "$OUT" 2> /dev/null
+jq -e '.edit == "deny" and .bash["*"] == "deny"' "$PERM" > /dev/null || fail "case 1d: the user's looser permissions won"
+jq -e '.provider.mine and (.agent | length == 2)' "$CONF" > /dev/null || fail "case 1d: the user's inline config was lost"
+set +e
+OPENCODE_CONFIG_CONTENT='{ // comment' bash "$SCRIPT" "$PROMPT" some/model high "$OUT" 2> "$WORK/case1d.err"
+BADCONF_EXIT=$?
+set -e
+[ "$BADCONF_EXIT" -eq 1 ] || fail "case 1d: an unusable inline config must stop the run, got $BADCONF_EXIT"
+grep -q "OPENCODE_CONFIG_CONTENT" "$WORK/case1d.err" || fail "case 1d: the message must name the variable"
 
 # Case 2: 3-arg form omits --variant entirely rather than passing it empty.
 OUT="$WORK/case2.jsonl"
@@ -88,6 +132,15 @@ FAKE_STDOUT='{"type":"text"}' FAKE_EXIT=0 \
   bash "$SCRIPT" "$PROMPT" some/model high "$OUT" 2> "$ERRTXT"
 grep -q "auto-rejecting" "$OUT.stderr" || fail "case 4: stderr was not captured to the sidecar file"
 grep -q "WARNING" "$ERRTXT" || fail "case 4: no warning was raised for a denied permission"
+
+# Case 4b: a call that a deny rule blocked shows only in the stream, as a failed tool
+# call. It must be announced with the command, or an uninformed review looks clean.
+OUT="$WORK/case4b.jsonl"
+ERRTXT="$WORK/case4b.err"
+FAKE_STDOUT='{"type":"tool_use","part":{"tool":"bash","state":{"status":"error","input":{"command":"git merge-base main HEAD"},"error":"The user has specified a rule which prevents you from using this specific tool call. Here are some of the relevant rules []"}}}' \
+  FAKE_STDERR='' FAKE_EXIT=0 bash "$SCRIPT" "$PROMPT" some/model high "$OUT" 2> "$ERRTXT"
+grep -q "WARNING.*blocked 1 tool call" "$ERRTXT" || fail "case 4b: a blocked tool call was not announced"
+grep -q "git merge-base main HEAD" "$ERRTXT" || fail "case 4b: the warning does not name the blocked command"
 
 # Case 5: a clean run raises no warning (the warning must stay meaningful).
 OUT="$WORK/case5.jsonl"
@@ -188,7 +241,10 @@ set -e
 sleep 1
 GRANDCHILD_PID="$(cat "$GRANDCHILD_PID_FILE" 2> /dev/null || echo "")"
 [ -n "$GRANDCHILD_PID" ] || fail "case 9: the fake did not record its grandchild pid"
-if kill -0 "$GRANDCHILD_PID" 2> /dev/null; then
+# A zombie is a process that was killed and only waits to be collected, which PID 1
+# of a container may do seconds later. `kill -0` still succeeds on one.
+GRANDCHILD_STAT="$(ps -o stat= -p "$GRANDCHILD_PID" 2> /dev/null || true)"
+if [ -n "$GRANDCHILD_STAT" ] && [ "${GRANDCHILD_STAT#Z}" = "$GRANDCHILD_STAT" ]; then
   kill -KILL "$GRANDCHILD_PID" 2> /dev/null || true
   fail "case 9: a grandchild survived the timeout — the kill did not reach the process group"
 fi
@@ -197,8 +253,8 @@ fi
 # Cases 10-12 cover the ZERO-BYTE stall, which is a different failure from the
 # mid-run hang above and was previously indistinguishable from it.
 #
-# Measured on opencode 1.18.21: `opencode run` intermittently produces no bytes
-# at all and never returns. The comparison that localises it is in the tool's
+# Measured on opencode 1.18.21: `opencode run` can produce no bytes at all and
+# never return. One proven cause, an inherited stdin, is covered by case 21. The comparison that localises it is in the tool's
 # own log (~/.local/share/opencode/log/opencode.log): a healthy run logs
 # `init` then immediately `created id=ses_...`; a stalled run logs `init` and
 # nothing further. So it dies during SESSION CREATION — before the first event,
@@ -283,8 +339,8 @@ grep -qx -- "--log-level" "$FAKE_ARGV_FILE" || fail "case 12: --log-level was no
 # ---------------------------------------------------------------------------
 # Cases 13-16: automatic retry of the startup stall.
 #
-# The stall is TRANSIENT — it comes in windows of minutes and then clears — so
-# a retry is the one response that actually recovers the run rather than just
+# A stall that is not down to stdin was seen to come in windows of minutes and
+# then clear, so a retry is the one response that actually recovers the run rather than just
 # reporting it better. Retrying is therefore correct for exit 125 and WRONG for
 # everything else: a 124 already holds salvageable partial output that a retry
 # would overwrite, and a plain non-zero exit (bad model, no credentials) is
@@ -455,5 +511,27 @@ BADENV_EXIT=$?
 set -e
 [ "$BADENV_EXIT" -eq 1 ] || fail "case 20: a non-numeric env value must exit 1, got $BADENV_EXIT"
 grep -q "AK_REVIEW_RETRY_WAIT_SECS" "$ERRTXT" || fail "case 20: the message must name the offending variable"
+
+# Case 21: an inherited stdin never reaches opencode. `opencode run` waits for the
+# end of a stdin that stays open, which is what a harness hands to its commands,
+# and the run then looked like a startup stall (125). The fake reads stdin to the
+# end the same way; the FIFO is held open for writing, so without the redirection
+# in the adapter that read never returns.
+OUT="$WORK/case21.jsonl"
+cat > "$WORK/bin/opencode" <<'READER'
+#!/bin/bash
+cat > /dev/null
+echo '{"type":"text"}'
+READER
+chmod +x "$WORK/bin/opencode"
+mkfifo "$WORK/stdin"
+exec 3<> "$WORK/stdin"
+set +e
+AK_REVIEW_STARTUP_GRACE_SECS=3 AK_REVIEW_TIMEOUT_SECS=20 AK_REVIEW_STARTUP_RETRIES=0 \
+  bash "$SCRIPT" "$PROMPT" some/model high "$OUT" < "$WORK/stdin" 2> /dev/null
+STDIN_EXIT=$?
+set -e
+exec 3>&-
+[ "$STDIN_EXIT" -eq 0 ] || fail "case 21: an open inherited stdin must not stall the run, got $STDIN_EXIT"
 
 echo "PASS: test-opencode-adapter.sh"

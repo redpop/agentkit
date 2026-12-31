@@ -175,7 +175,10 @@ set -e
 sleep 1
 GRANDCHILD_PID="$(cat "$GRANDCHILD_PID_FILE" 2> /dev/null || echo "")"
 [ -n "$GRANDCHILD_PID" ] || fail "case 9: the fake did not record its grandchild pid"
-if kill -0 "$GRANDCHILD_PID" 2> /dev/null; then
+# A zombie is a process that was killed and only waits to be collected, which PID 1
+# of a container may do seconds later. `kill -0` still succeeds on one.
+GRANDCHILD_STAT="$(ps -o stat= -p "$GRANDCHILD_PID" 2> /dev/null || true)"
+if [ -n "$GRANDCHILD_STAT" ] && [ "${GRANDCHILD_STAT#Z}" = "$GRANDCHILD_STAT" ]; then
   kill -KILL "$GRANDCHILD_PID" 2> /dev/null || true
   fail "case 9: a grandchild survived the timeout — the kill did not reach the process group"
 fi

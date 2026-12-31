@@ -8,7 +8,7 @@ AgentKit provides 20 plugins with specialized skills, agents, hooks, and mods fo
 
 | Category | Count | Description |
 |----------|-------|-------------|
-| [Skills](skills/) | 28 | Slash commands invoked by the user |
+| [Skills](skills/) | 26 | Slash commands invoked by the user |
 | [Agents](agents/) | 8 | Specialized sub-agents for autonomous tasks |
 | [Hooks](hooks/) | 10 plugins | Automated actions on tool events |
 | [Mods](mods/) | 8 plugins | Interface changes that the Mods pane switches on or off per chat |
@@ -30,7 +30,7 @@ AgentKit provides 20 plugins with specialized skills, agents, hooks, and mods fo
 | ak-pause | Break mod (time without a break, water) | — | — | hooks module |
 | ak-react | React/Next.js development | 2 | — | — |
 | ak-review | Code quality assurance | 10 | — | yes |
-| ak-security | Security guidelines | 3 | — | — |
+| ak-security | Security checklist for React and Next.js apps | 1 | — | — |
 | ak-session-id | Session-id mod (copy the id) | — | — | hooks module |
 | ak-showcase | Showcase mod (style guide pane) | — | — | hooks module |
 | ak-skills | Skills mod (skills used in the session) | — | — | hooks module |
