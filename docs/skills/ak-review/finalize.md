@@ -47,5 +47,6 @@ detected tooling, then executes the newly created workflow.
 
 ## Related
 
-- [coderabbit](./coderabbit.md) -- the review step typically invoked within finalize
+- `/code-review` -- the review step of generated workflows; [coderabbit](./coderabbit.md) where a project
+  uses it
 - [ak-git:operations](../ak-git/operations.md) -- commit after finalize passes
