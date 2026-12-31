@@ -174,7 +174,7 @@ latent failure waiting for the first real-world monorepo.
 
 The cost of this bug in practice:
 
-- On the first live run of `config-doctor` on `todoist-tools`, the skill had to do
+- On the first live run of `config-doctor` on a real monorepo, the skill had to do
   **four corrective tool calls** (`pwd`, absolute `ls`, re-navigating) to recover from
   the broken cwd before it could proceed. A skill that should "just work" instead looked
   unreliable.
