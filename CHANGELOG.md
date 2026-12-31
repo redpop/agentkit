@@ -5,6 +5,66 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-31
+
+This release removes what Claude Code covers itself. AgentKit has 18 plugins now and ships no
+subagents any more. Uninstall `ak-improve` and `ak-notifications` yourself, also in the plugin
+settings on claude.ai if they are installed there.
+
+### 🗑️ Removed
+
+- `ak-improve` — use `/simplify`, or ask Claude directly.
+- `ak-notifications` — use the notification setting of Claude Code. Hooks that keep the sounds on
+  macOS are in the description of pull request #52.
+- `ak-security` — the `llm-security` and `semgrep` skills. LLM features are part of the new
+  checklist; `/security-review` reviews a branch.
+- `ak-react` — the `react-best-practices` skill, a dated copy. Vercel maintains the original in
+  `vercel-labs/agent-skills`.
+- `ak-git` — `--review` and both agents. Use `/code-review`.
+- `ak-knowledge` — the `agents-md` skill and the `solution-reviewer` agent. Claude Code reads
+  `AGENTS.md` itself.
+- `ak-meta` — the `quality` skill with its agent, and the `diagram-creator` agent.
+- `ak-js` — the bundled schemas, the score and the `framework-config-analyzer` agent.
+
+### 🔒 Security
+
+- `ak-review` — the config of a reviewed repository could name a path as review tool and so run a
+  script of that repository. Only the shipped adapters are accepted now. Update if you review
+  repositories you do not control.
+- `ak-review` — Claude Code and OpenCode can no longer write to the repository they review. For
+  OpenCode this is a guard, not a sandbox: use Codex for code you do not trust.
+- `ak-react` — `react-doctor` runs without telemetry and without the supply chain lookup.
+
+### 🔄 Changed
+
+- `ak-security` — one checklist for TypeScript, React and Next.js replaces the rule files, which
+  were near copies of `semgrep/skills`. It covers access control, Server Actions, the server/client
+  boundary, sessions, outgoing requests, the supply chain and LLM features.
+- `ak-js` — `config-doctor` checks with a script and the tools installed in the project. It names
+  what it could not check and never prints a script or a credential.
+- `ak-git` — `--commit` and `--resolve` run in the main session, which knows why a change was made.
+- `ak-review` — generated workflows review with `/code-review`. CodeRabbit is added only where the
+  project has a `.coderabbit.yaml`, and its skill starts only when CodeRabbit is named.
+- `ak-review` — external reviewers no longer run tests or linters; the skill does that after fixing.
+  Your own OpenCode rules do not apply to a review, and a Claude Code login that exists only in a
+  settings file is refused before the run.
+- `ak-knowledge` — `log` checks its own document instead of asking an agent.
+
+### 🐛 Fixed
+
+- `ak-review` — OpenCode no longer hangs on an open stdin. OpenCode V2 is refused with a clear
+  message, and a review with blocked calls says so instead of looking clean.
+- `ak-review` — comments and trailing commas in `tsconfig.json` and similar files are no longer
+  reported as broken JSON.
+- `ak-git` — `--release` pushes branch and tag together or not at all, finds releases by their
+  subject, and tags the merged commit after a pull request. It says what a cloud session cannot do.
+- `ak-naming` — a registered domain is no longer reported as free because its record contains the
+  words "not found".
+- `ak-react` — `react-doctor` also scans files that git does not know yet.
+- `ak-keepwarm` — current prices. An unknown model is priced as the newest of its family.
+- `ak-ci`, `ak-mods`, `ak-pause`, `ak-showcase`, `ak-skills`, `ak-todo` — commands run while Claude
+  is working instead of waiting for the end of the turn.
+
 ## [1.80.3] - 2026-12-25
 
 ### 🐛 Fixed
