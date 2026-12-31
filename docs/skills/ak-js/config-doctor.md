@@ -1,12 +1,15 @@
 # Config Doctor
 
-> Validate JavaScript project configuration files and produce a scored report.
+> Find problems between the config files of a JavaScript project.
 
 ## Overview
 
-`/ak-js:config-doctor` scans a JavaScript/Node project for configuration issues across 10+
-config files and 11 custom cross-file rules. It produces a 0-100 score with A-F grade and
-actionable findings grouped by severity (Critical / High / Medium / Suggestion).
+`/ak-js:config-doctor` checks how the config files of a project fit together: scripts against
+dependencies, lockfiles against `packageManager`, the TypeScript target against `engines.node`, and
+framework configs against the installed major version. It reports findings as critical, high, medium
+or low, and lists what it could not check.
+
+It is not Claude Code's built-in `/doctor`, which checks the Claude Code installation.
 
 ## Usage
 
@@ -14,8 +17,11 @@ actionable findings grouped by severity (Critical / High / Medium / Suggestion).
 /ak-js:config-doctor
 ```
 
-No arguments. Runs on the current working directory and auto-detects monorepos (npm/pnpm/yarn workspaces, Lerna,
-Turbo, Nx). The skill is read-only and never modifies files.
+No arguments. The skill audits the current directory, including every package of an npm, pnpm, Yarn,
+Bun or Lerna workspace. Started inside a workspace package, it audits that package and still counts
+the tools installed at the workspace root.
+
+The skill changes no files, installs nothing and uses no network. It needs `python3` 3.9 or newer.
 
 ## Examples
 
@@ -23,77 +29,41 @@ Turbo, Nx). The skill is read-only and never modifies files.
 /ak-js:config-doctor
 ```
 
-Audits every config file under the current directory and prints a scored report — no argument needed because the
-skill always targets the working directory and discovers monorepo packages on its own.
+Audits all config files below the current directory. To apply a fix, ask for it after the report, for
+example "fix findings 1 and 3".
 
 ## When to Use
 
-- After major dependency changes (install, upgrade, removal)
-- Before publishing a package (catches missing `license`, `repository`, `description`)
-- When onboarding an existing project (quick health check)
-- As part of a release checklist to catch config drift
-- After migrating between package managers (catches multiple lockfiles, mismatched
-  `packageManager` field)
+- After major dependency changes, such as an upgrade of Next.js or ESLint
+- Before publishing a package
+- When you take over an existing project
+- After a change of the package manager
 
-## What Gets Checked
+## How It Works
 
-### Phase 1a: JSON Schema validation
+1. **Script.** `scripts/check.py` runs the checks that have one right answer. It parses each file as
+   the format its tool reads, for example JSON with comments for `tsconfig.json` and YAML for
+   `pnpm-workspace.yaml`. If `tsc` or Biome is installed in the project, it asks them whether they
+   accept their config.
+2. **Code configs.** Claude reads the Next.js, Astro, Vite, Tailwind and PostCSS configs and
+   compares them with a short table of removed and deprecated settings.
+3. **Report.** Claude looks at each critical and high finding once more, then prints the report.
 
-The skill bundles 10 core schemas locally (no network required):
+The full list of checks, with the cases that are deliberately not reported, is in the
+[skill](../../../plugins/ak-js/skills/config-doctor/SKILL.md).
 
-`package.json`, `tsconfig.json`, `biome.json`, `.prettierrc`, `vercel.json`, `turbo.json`,
-`nx.json`, `manifest.json`, `.eslintrc.json`, `pnpm-workspace.yaml`.
+## What It Does Not Check
 
-For files outside this list, the skill falls back to
-[SchemaStore](https://www.schemastore.org/json/) with a 3-second timeout — if unreachable,
-extended validation is silently skipped.
+- Option names in `vercel.json`, `turbo.json`, `nx.json`, Prettier and pnpm settings. It checks their
+  syntax only; the tools report the rest themselves.
+- The contents of ESLint, Nuxt and Svelte configs and of `vercel.ts`
+- Options that TypeScript 7 no longer supports
+- Outdated or vulnerable packages: use `npm outdated` and `npm audit`
+- Unused dependencies: use [knip](https://knip.dev/)
 
-### Phase 1b: `.npmrc` validation
-
-- Parses INI format
-- Checks keys against the official npm config whitelist
-- **Detects plaintext credentials** (`_authToken`, `_password`, etc.) as Critical findings
-  — use `${NPM_TOKEN}` env references instead
-- Validates `registry=` URLs
-
-### Phase 1c: 11 cross-file custom rules
-
-Rules that distinguish `config-doctor` from a plain schema validator:
-
-1. `scripts.lint` requires linter dep
-2. `scripts.format` requires formatter dep
-3. `scripts.test` requires test runner dep
-4. `tsconfig.json` requires `typescript` dep
-5. `packageManager` field consistency with lockfile
-6. `engines.node` vs `tsconfig.target` compatibility
-7. Publishable check (name/version/description/license/repository)
-8. `type: module` consistency
-9. Workspace globs must match actual packages
-10. Single package manager (multiple lockfiles → warning)
-11. Workspace dependency consistency (monorepo only, singleton libs get higher severity)
-
-Full documentation: `plugins/ak-js/knowledge/cross-file-rules.md`.
-
-### Phase 2: Framework config analysis
-
-When `next.config.*`, `vite.config.*`, `astro.config.*`, `nuxt.config.*`, `svelte.config.*`,
-`tailwind.config.*`, `eslint.config.*`, or `postcss.config.*` is detected, the skill
-dispatches the `framework-config-analyzer` agent for regex/heuristic semantic analysis.
-
-## Output
-
-Doctor-pattern report: 0-100 score, A-F grade, findings grouped by 🔴 Critical / 🟠 High /
-🟡 Medium / 🔵 Suggestion. Each finding has a file reference, explanation, and fix.
-
-## Best Practices
-
-- Run after major dependency changes to catch drift early
-- Fix Critical findings first — they indicate broken or unsafe state
-- For Medium/Suggestion items, batch them into a single "config polish" PR
-- The skill is read-only — to apply fixes, tell Claude directly which findings to address
+The report says so where it applies to the project.
 
 ## Related
 
-- [agents-md-improver](../ak-knowledge/agents-md-improver.md) — similar doctor pattern for
-  AGENTS.md project instruction files
-- [react-doctor](../ak-react/react-doctor.md) — sibling React-specific code quality scanner
+- [agents-md-improver](../ak-knowledge/agents-md-improver.md): audits AGENTS.md files
+- [react-doctor](../ak-react/react-doctor.md): scans React code

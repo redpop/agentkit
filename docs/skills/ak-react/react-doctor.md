@@ -43,10 +43,8 @@ Scans the uncommitted changes and lists the findings, then fixes the ones that h
 
 - Fix errors first, then run it again
 - "No changed files" is not a pass: nothing was checked
-- Combine with [react-best-practices](./react-best-practices.md) for manual optimization guidance
 - Run regularly during development, not just before release
 
 ## Related
 
-- [react-best-practices](./react-best-practices.md) -- manual performance optimization guidelines
-- [ak-review:coderabbit](../ak-review/coderabbit.md) -- broader code review beyond React-specific issues
+- `/code-review` -- Claude Code's own review, beyond React-specific issues

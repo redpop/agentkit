@@ -94,11 +94,13 @@ Responsibilities:
 - Select the appropriate `problem_type` enum value — must be an exact match from the schema, never
   an invented value
 - Determine `component`, `severity`, and `module` fields
-- Map `problem_type` to the correct `docs/solutions/` subdirectory using the category mapping table in the schema guide
+- Map `problem_type` to the correct `docs/solutions/` subdirectory using the category mapping table
+  in the schema guide
 - Propose a filename following the pattern `[descriptive-slug]-[YYYY-MM-DD].md`
 - Construct a YAML frontmatter skeleton with all required fields for the identified track
 
-Returns: YAML frontmatter skeleton, category directory path, proposed filename, identified track (bug or knowledge).
+Returns: YAML frontmatter skeleton, category directory path, proposed filename, identified track
+(bug or knowledge).
 
 #### 2. Solution Extractor
 
@@ -222,23 +224,14 @@ superseded workaround."
 
 ### Phase 3: Documentation Review
 
-Invoke the `solution-reviewer` agent using the Task tool with `subagent_type="solution-reviewer"`:
+Read the written file once more, as a developer who was not part of this conversation. Phase 2 has
+already checked the frontmatter. Fix what fails here:
 
-"Review the solution document at `docs/solutions/[category]/[filename].md`.
-
-Evaluate:
-
-1. **Completeness** — Are all required sections present and substantive?
-2. **Schema conformance** — Does the YAML frontmatter satisfy all validation rules?
-3. **Clarity** — Can a developer unfamiliar with this codebase understand the problem and apply the
-   fix?
-4. **Code quality** — Are code snippets syntactically correct and appropriately scoped?
-5. **Actionable prevention** — Does the Prevention section (bug track) or When to Apply section
-   (knowledge track) give concrete, implementable guidance?
-
-Return a list of findings with severity (error, warning, suggestion) and specific fix instructions."
-
-Apply any error-level findings automatically. Present warnings and suggestions to the user.
+1. **Completeness** — every section of the track has substance.
+2. **Clarity** — the problem and the fix make sense without the conversation.
+3. **Code** — snippets are complete, correct and no longer than needed.
+4. **Use** — Prevention (bug track) or When to Apply (knowledge track) names concrete steps.
+5. **Facts** — paths, commands and versions exist in the repository as written.
 
 ### Discoverability Check
 
