@@ -67,4 +67,5 @@ migrated to this form.
 
 - [finalize](./finalize.md) -- Executes the workflow that this skill creates
 - [deps](./deps.md) -- Same generator pattern for dependency updates; shares the tooling-detection reference
-- [coderabbit](./coderabbit.md) -- Review step referenced in generated workflows
+- [execute](./execute.md) and [coderabbit](./coderabbit.md) -- optional second opinions in the review step,
+  which starts with Claude Code's `/code-review`

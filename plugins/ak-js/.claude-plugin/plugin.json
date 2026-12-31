@@ -1,6 +1,6 @@
 {
   "name": "ak-js",
-  "description": "JavaScript project configuration doctor — validates package.json, tsconfig, framework configs, and enforces cross-file best practices",
+  "description": "JavaScript config check — finds problems between package.json, tsconfig, lockfiles, .npmrc and framework configs that no single tool reports",
   "version": "1.80.3",
   "author": {
     "name": "redpop",

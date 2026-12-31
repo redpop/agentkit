@@ -7,9 +7,11 @@ description: >
 
 # AGENTS.md Improver
 
-Audit, evaluate, and improve AGENTS.md (or CLAUDE.md) project instruction files to ensure coding agents have optimal project context.
+Audit, evaluate, and improve AGENTS.md (or CLAUDE.md) project instruction files to ensure coding
+agents have optimal project context.
 
-**This skill can write to AGENTS.md files.** After presenting a quality report and getting user approval, it updates files with targeted improvements.
+**This skill can write to AGENTS.md files.** After presenting a quality report and getting user
+approval, it updates files with targeted improvements.
 
 ## Phase 1: Discovery
 
@@ -21,7 +23,8 @@ Find all project instruction files in the repository:
 
 Also check for package-specific files in monorepo setups (e.g., `packages/*/AGENTS.md`).
 
-If both `AGENTS.md` and `CLAUDE.md` exist at the same level, note this — ideally only one should be used.
+If both `AGENTS.md` and `CLAUDE.md` exist at the same level, note this — ideally only one should be
+used.
 
 **Then look for the other files that are read as instructions**, because a code reviewer may apply
 all of them at once: `.cursorrules`, `.github/copilot-instructions.md`,
@@ -126,23 +129,42 @@ When the solution doc already explains the fix, the rule points at it instead of
 
 ### Task Completion Workflow Check
 
-**Always verify the file contains a "Task completion workflow" section** (typically near the end). Every project benefits from documented post-implementation steps so coding agents know what to run after changes.
+**Always verify the file contains a "Task completion workflow" section** (typically near the end).
+Every project benefits from documented post-implementation steps so coding agents know what to run
+after changes.
 
-**If the section is missing:** flag as a high-priority gap. The fix is `/ak-review:workflow`, which analyzes project tooling (build, test, lint, format, review, changelog) and generates an appropriate workflow tailored to the detected stack, in pointer form (see below) — **but only if that skill is actually installed**; see _Every `/ak-review:workflow` invocation is conditional_ below.
+**If the section is missing:** flag as a high-priority gap. The fix is `/ak-review:workflow`, which
+analyzes project tooling (build, test, lint, format, review, changelog) and generates an appropriate
+workflow tailored to the detected stack, in pointer form (see below) — **but only if that skill is
+actually installed**; see _Every `/ak-review:workflow` invocation is conditional_ below.
 
 **If the section exists, first check its shape:**
 
-- **Pointer form** — the section is a short paragraph referencing `.claude/skills/task-completion/SKILL.md`. This passes the presence check on its own merits (it keeps AGENTS.md/CLAUDE.md lean, which the Conciseness criterion rewards); audit the referenced file's content as described below.
-- **Inline form** — the full numbered step list is written directly into the instruction file. This is a **Conciseness** finding: the file is resent in full on every prompt, so the steps belong in `.claude/skills/task-completion/SKILL.md` (lazy-loaded, only read when the skill is invoked) with a single pointer line left in its place. The fix is `/ak-review:workflow --audit`, which now offers this exact migration — subject to the same installation check.
+- **Pointer form** — the section is a short paragraph referencing
+  `.claude/skills/task-completion/SKILL.md`. This passes the presence check on its own merits (it
+  keeps AGENTS.md/CLAUDE.md lean, which the Conciseness criterion rewards); audit the referenced
+  file's content as described below.
+- **Inline form** — the full numbered step list is written directly into the instruction file. This
+  is a **Conciseness** finding: the file is resent in full on every prompt, so the steps belong in
+  `.claude/skills/task-completion/SKILL.md` (lazy-loaded, only read when the skill is invoked) with
+  a single pointer line left in its place. The fix is `/ak-review:workflow --audit`, which now
+  offers this exact migration — subject to the same installation check.
 
-**Then audit the content** (the skill file's body in pointer form, or the section body in inline form):
+**Then audit the content** (the skill file's body in pointer form, or the section body in inline
+form):
 
-- Are all referenced commands/scripts still present (e.g., `pnpm test`, `cargo build`, `composer test`)?
-- Are referenced skills/agents still installed (e.g., `/ak-review:coderabbit`, `/simplify`, `refactoring-expert`)?
+- Are all referenced commands/scripts still present (e.g., `pnpm test`, `cargo build`,
+  `composer test`)?
+- Are referenced skills/agents still installed (e.g., `/ak-review:coderabbit`,
+  `/ak-meta:changelog`)?
 - Have tools been renamed or replaced (e.g., `prettier` → `biome`, `eslint` → `oxlint`)?
-- Have new tools been added that should be incorporated (e.g., a type checker, new formatter, additional review skill)?
+- Have new tools been added that should be incorporated (e.g., a type checker, new formatter,
+  additional review skill)?
 - Are any steps redundant, duplicated, or no longer applicable to the current project?
-- **If `/ak-review:workflow` is installed, always invoke `/ak-review:workflow --audit`** — it detects template drift (e.g., new optional steps, changed bullet structure, pointer/skill-file mismatch) that manual command checks cannot catch, including pointer-vs-skill-file step-name drift. Do not rely on reading commands alone or re-deriving checks it already performs.
+- **If `/ak-review:workflow` is installed, always invoke `/ak-review:workflow --audit`** — it
+  detects template drift (e.g., new optional steps, changed bullet structure, pointer/skill-file
+  mismatch) that manual command checks cannot catch, including pointer-vs-skill-file step-name
+  drift. Do not rely on reading commands alone or re-deriving checks it already performs.
 - **If it is not installed, the bullets above are the whole audit** — and the report has to say
   so: the section was verified for stale commands only, its structure not at all.
 
@@ -165,13 +187,26 @@ reference is only worth something if the skill is there.
 
 ### Commit Message Convention Check
 
-**Always verify the file bounds what an agent writes into `git log`.** A coding agent writes a commit message in nearly every session, has no reader in front of it, and will spend everything it knows — measurements, test output, rebase history, rejected options. The result is accurate, unreadable and permanent. No linter catches it and no reviewer sees it before it lands, so the instruction file is the only place the bound can live.
+**Always verify the file bounds what an agent writes into `git log`.** A coding agent writes a
+commit message in nearly every session, has no reader in front of it, and will spend everything it
+knows — measurements, test output, rebase history, rejected options. The result is accurate,
+unreadable and permanent. No linter catches it and no reviewer sees it before it lands, so the
+instruction file is the only place the bound can live.
 
 **If the section is missing:** flag it as a high-priority gap and propose the template below.
 
-**This section stays inline, and that is deliberate.** Unlike the task completion workflow, it does not move into a lazy-loaded skill file: it has to be in context at the moment the message is written, which is usually not a moment when a git skill was invoked. That is affordable only because the block is kept to four bullets — **the reasoning behind each one lives here, in this skill, and is never copied into the project file.** The instruction file is resent on every prompt, so a rule that argues its own case there costs the project a paragraph per session forever. Do not raise the block as a Conciseness finding on a later audit, and do not let it grow either.
+**This section stays inline, and that is deliberate.** Unlike the task completion workflow, it does
+not move into a lazy-loaded skill file: it has to be in context at the moment the message is
+written, which is usually not a moment when a git skill was invoked. That is affordable only because
+the block is kept to four bullets — **the reasoning behind each one lives here, in this skill, and
+is never copied into the project file.** The instruction file is resent on every prompt, so a rule
+that argues its own case there costs the project a paragraph per session forever. Do not raise the
+block as a Conciseness finding on a later audit, and do not let it grow either.
 
-**It is not a review criterion.** CodeRabbit and the CLI reviews apply every line of this file to diffs, and a commit-message rule gives them nothing to decide on — exactly the case _Instruction Files Are Review Criteria_ warns about. The scoping line at the top of the template exists for that reason; keep it.
+**It is not a review criterion.** CodeRabbit and the CLI reviews apply every line of this file to
+diffs, and a commit-message rule gives them nothing to decide on — exactly the case _Instruction
+Files Are Review Criteria_ warns about. The scoping line at the top of the template exists for that
+reason; keep it.
 
 **Derive the project's own numbers before proposing anything:**
 
@@ -185,13 +220,20 @@ git log -100 --pretty=format:'%H' | while read h; do git log -1 --pretty=format:
   | sort -n | awk '{a[NR]=$1} END { print "median", a[int(NR/2)], "max", a[NR] }'
 ```
 
-- A ticket prefix shortens the subject: `<BUDGET>` is `72 − length(prefix)` as a number, `<TICKET>` the pattern as a reader recognises it (`ABC-XXXX `). Name both instead of the generic 72.
+- A ticket prefix shortens the subject: `<BUDGET>` is `72 − length(prefix)` as a number, `<TICKET>`
+  the pattern as a reader recognises it (`ABC-XXXX` plus a space). Name both instead of the generic 72.
 - If no prefix pattern appears, drop the prefix from the template and use the plain 72.
-- Report the measured median, the maximum and the subjects over 72 as concrete findings. They make the case for the section far better than the rule itself does.
+- Report the measured median, the maximum and the subjects over 72 as concrete findings. They make
+  the case for the section far better than the rule itself does.
 
-**Reconcile before appending.** The convention is often already stated elsewhere: a git or commit skill under `.claude/skills/`, a `.gitmessage` template, a `commit-msg` hook, `CONTRIBUTING.md`. Read those first and keep a single authority — the instruction file, with the other places pointing at it. Two versions of the rule reach both the agent and the reviewer as a contradiction.
+**Reconcile before appending.** The convention is often already stated elsewhere: a git or commit
+skill under `.claude/skills/`, a `.gitmessage` template, a `commit-msg` hook, `CONTRIBUTING.md`.
+Read those first and keep a single authority — the instruction file, with the other places pointing
+at it. Two versions of the rule reach both the agent and the reviewer as a contradiction.
 
-**Template.** Fill the placeholders from the measurements, keep the wording and the length, and write it in the language of the surrounding file. Resist adding examples or justifications to it — everything a reader might want explained is in this file instead:
+**Template.** Fill the placeholders from the measurements, keep the wording and the length, and
+write it in the language of the surrounding file. Resist adding examples or justifications to it —
+everything a reader might want explained is in this file instead:
 
 ```markdown
 ## Commit Messages
@@ -215,7 +257,9 @@ paragraphs and about 15 lines each, with every load-bearing reason intact. A tig
 have cut reasoning rather than noise, which is why the escape clause is in the rule. Recalibrate the
 same way in a project whose commits look different: cut a real example, then count.
 
-The exclusion list is the operative rule, not the line ceiling. The ceiling is a backstop that makes the rule checkable; the exclusions are what a message actually has to be cut by, and stripping them usually brings an overlong message inside the ceiling without losing anything a reader needs.
+The exclusion list is the operative rule, not the line ceiling. The ceiling is a backstop that makes
+the rule checkable; the exclusions are what a message actually has to be cut by, and stripping them
+usually brings an overlong message inside the ceiling without losing anything a reader needs.
 
 **Quality grades:**
 
@@ -282,14 +326,27 @@ After presenting the report, ask the user for confirmation before making changes
 
 ### Task completion workflow updates
 
-The "Task completion workflow" section gets special handling because the `/ak-review:workflow` skill can generate or audit it intelligently:
+The "Task completion workflow" section gets special handling because the `/ak-review:workflow` skill
+can generate or audit it intelligently:
 
-- **Missing section** → recommend `/ak-review:workflow` (generate mode) and offer to invoke it as a follow-up
-- **Stale section** (broken commands, removed skills, renamed tools) → recommend `/ak-review:workflow --audit` and offer to invoke it
+- **Missing section** → recommend `/ak-review:workflow` (generate mode) and offer to invoke it as a
+  follow-up
+- **Stale section** (broken commands, removed skills, renamed tools) → recommend
+  `/ak-review:workflow --audit` and offer to invoke it
 
-For both cases, **always delegate to that skill when it is installed** rather than manually patching the workflow section. Do not invent workflow steps inside this skill — let `/ak-review:workflow` analyze the project tooling and propose the structure. Manual inspection of commands cannot detect template drift (new optional steps, changed bullet structure, renamed sub-bullets). When it is not installed, follow _Every `/ak-review:workflow` invocation is conditional_ in Phase 2 instead: recommend the `ak-review` plugin and report the structural check as not performed.
+For both cases, **always delegate to that skill when it is installed** rather than manually patching
+the workflow section. Do not invent workflow steps inside this skill — let `/ak-review:workflow`
+analyze the project tooling and propose the structure. Manual inspection of commands cannot detect
+template drift (new optional steps, changed bullet structure, renamed sub-bullets). When it is not
+installed, follow _Every `/ak-review:workflow` invocation is conditional_ in Phase 2 instead:
+recommend the `ak-review` plugin and report the structural check as not performed.
 
-**Dogfooding check:** If the project being audited _is_ AgentKit itself (or another project that maintains workflow templates for third parties), also verify that the project's own `AGENTS.md` workflow reflects the latest template it publishes. Improvements made to a project's own workflow (e.g., new skip clauses, corrected agent invocations, additional release-cycle rules) should be back-ported into the templates that project ships to others — otherwise the project recommends practices it no longer follows itself.
+**Dogfooding check:** If the project being audited _is_ AgentKit itself (or another project that
+maintains workflow templates for third parties), also verify that the project's own `AGENTS.md`
+workflow reflects the latest template it publishes. Improvements made to a project's own workflow
+(e.g., new skip clauses, corrected agent invocations, additional release-cycle rules) should be
+back-ported into the templates that project ships to others — otherwise the project recommends
+practices it no longer follows itself.
 
 ### Update format
 
@@ -328,8 +385,12 @@ After user approval, apply changes. Preserve existing content structure.
 5. **Broken file references** — paths to files that no longer exist
 6. **Undocumented gotchas** — non-obvious patterns not captured
 7. **Duplicate CLAUDE.md + AGENTS.md** — should be consolidated
-8. **Missing symlink notice** — if `CLAUDE.md` is a symlink to `AGENTS.md`, the notice `> \`CLAUDE.md\` is a symlink pointing to this file.` must appear at the top of `AGENTS.md`
-9. **Missing or outdated task completion workflow** — section absent entirely, or references commands/skills/agents that no longer exist (delegate to `/ak-review:workflow` or `/ak-review:workflow --audit` where the `ak-review` plugin is installed; otherwise report the gap and name the plugin)
+8. **Missing symlink notice** — if `CLAUDE.md` is a symlink to `AGENTS.md`, the notice
+   `> \`CLAUDE.md\` is a symlink pointing to this file.` must appear at the top of `AGENTS.md`
+9. **Missing or outdated task completion workflow** — section absent entirely, or references
+   commands/skills/agents that no longer exist (delegate to `/ak-review:workflow` or
+   `/ak-review:workflow --audit` where the `ak-review` plugin is installed; otherwise report the gap
+   and name the plugin)
 10. **Leftover instruction files from unused tools** — a `.cursorrules`, `.windsurfrules` or
     `GEMINI.md` the project abandoned, still discovered and still applied as review criteria
     alongside the current file

@@ -7,17 +7,14 @@ Skills are slash commands that users invoke directly in Claude Code via `/plugin
 | Skill | Plugin | Description |
 |-------|--------|-------------|
 | [operations](ak-git/operations.md) | ak-git | Smart commits, PR creation, conflict resolution, change review, releases |
-| [config-doctor](ak-js/config-doctor.md) | ak-js | Validate JS project config files with scored report |
-| [agents-md](ak-knowledge/agents-md.md) | ak-knowledge | Convert CLAUDE.md to AGENTS.md with symlinks |
+| [config-doctor](ak-js/config-doctor.md) | ak-js | Check a JS project's config files against each other |
 | [agents-md-improver](ak-knowledge/agents-md-improver.md) | ak-knowledge | Audit and improve AGENTS.md files |
 | [log](ak-knowledge/log.md) | ak-knowledge | Log solved problems as searchable knowledge |
 | [refresh](ak-knowledge/refresh.md) | ak-knowledge | Review and maintain solution docs |
 | [discover](ak-meta/discover.md) | ak-meta | Generate improvement ideas with adversarial filtering |
 | [changelog](ak-meta/changelog.md) | ak-meta | Update CHANGELOG.md with version detection |
 | [handoff](ak-meta/handoff.md) | ak-meta | Capture session state for the next AI session |
-| [quality](ak-meta/quality.md) | ak-meta | Assess plugin component quality with structured scoring |
 | [find-name](ak-naming/find-name.md) | ak-naming | Find and screen product, app and brand names |
-| [react-best-practices](ak-react/react-best-practices.md) | ak-react | React/Next.js performance optimization (65 rules) |
 | [react-doctor](ak-react/react-doctor.md) | ak-react | Scan changed React code for issues |
 | [coderabbit](ak-review/coderabbit.md) | ak-review | Run a CodeRabbit review or set up `.coderabbit.yaml` |
 | [finalize](ak-review/finalize.md) | ak-review | Task completion workflow |

@@ -15,14 +15,10 @@ After implementing changes:
      `claude plugin test plugins/ak-mods/tests/fixture` (fail-open with `ak-mods` absent)
    - Markdown: handled automatically by the `markdown-format` hook
 2. **Simplify** — Simplify changed code for clarity and maintainability
-   - Claude Code: invoke `/simplify` (preferred — Claude Code skill, install via plugin management if not available)
-   - Fallback: invoke the `refactoring-expert` agent on modified files
+   - Claude Code: invoke `/simplify`
 3. **Review** — Run code review on uncommitted changes, then fix reported issues
-   - **Local review**: invoke `/ak-review:coderabbit` for immediate inline feedback (default)
+   - **Local review**: invoke `/code-review` (default); `/ak-review:coderabbit` adds a CodeRabbit run
    - **Delegated review** — Ask the user whether to also invoke `/ak-review:delegate` to generate a self-contained review prompt for external agents (Kimi, Codex, etc.) — useful for comprehensive cross-check or second opinions
-   - **Other tools**: run `coderabbit review --uncommitted` (CLI ≥ 0.7 dropped `--prompt-only`
-     and `--plain` and made plain text the default; `--type` was replaced by the named scope flags
-     but still parses as unlisted compatibility syntax — it is not an unknown option)
    - **Critically evaluate review results** — not all suggestions are correct or relevant. Accept only changes that genuinely improve the code; dismiss false positives and overly pedantic findings.
 4. **Docs** — If plugins, skills, agents, or hooks changed, update `docs/` (detail files and index READMEs) and the root `README.md` plugin table
 5. **Re-validate** — Re-run JSON/shellcheck validation if those files were modified during steps 2-4
