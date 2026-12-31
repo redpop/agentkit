@@ -11,7 +11,7 @@ Scans the changed React code for security, performance, correctness and architec
 
 ## Usage
 
-Uncommitted changes, new files included:
+New issues in uncommitted changes, new files included:
 
 ```bash
 npx -y react-doctor@latest . --verbose --scope changed --include-untracked \
@@ -19,6 +19,7 @@ npx -y react-doctor@latest . --verbose --scope changed --include-untracked \
 ```
 
 Changes that are already committed: add `--base <branch>`, for example `--base origin/main`.
+Every issue in the changed files, old ones too: `--scope files` instead of `--scope changed`.
 
 `--no-telemetry` and `--no-supply-chain` keep the run from sending data about the project. Leave one
 out only when the user asks for it. The 0-100 score is computed by a web service, so it is missing with
@@ -26,7 +27,8 @@ these flags; the findings are not.
 
 ## Workflow
 
-1. Run the command. Exit code 1 means that it found errors, not that it failed.
+1. Run the command. Exit code 1 means either that it found errors or that it never started, for
+   example on an npm error. Only a printed report counts as a scan.
 2. Read the output before calling it clean. "No changed files" or "skipping" means nothing was
    checked: say so, or choose the right `--base`.
 3. Judge each finding against the code. Fix the errors that are real, name the ones that are not.

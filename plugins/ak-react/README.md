@@ -15,11 +15,10 @@ React and Next.js development with performance optimization guidelines and code 
 
 ## Usage
 
-```bash
-# Install the plugin
-/plugin install ak-react@ak-marketplace
+In the Claude Code prompt:
 
-# Use skills
+```text
+/plugin install ak-react@ak-marketplace
 /ak-react:react-best-practices
 /ak-react:react-doctor
 ```
