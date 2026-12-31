@@ -6,7 +6,7 @@ This file provides guidance to AI agents (Claude Code, Warp AI, etc.) when worki
 
 ## Project overview
 
-Claude Code plugin marketplace (`ak-marketplace`) with 20 independently installable plugins, 28 skills, 8 agents, a mod switcher with eight mods,
+Claude Code plugin marketplace (`ak-marketplace`) with 20 independently installable plugins, 26 skills, 8 agents, a mod switcher with eight mods,
 and domain knowledge bases. Built on the official Claude Code Plugin Architecture.
 
 ## Dev environment
@@ -172,7 +172,7 @@ plugins/{plugin-name}/
 | `ak-pause` | - | - | hooks module (TSX), tests/ |
 | `ak-notifications` | - | - | hooks |
 | `ak-react` | 2 | - | knowledge/ (1 file) |
-| `ak-security` | 3 | - | knowledge/ (43 files) |
+| `ak-security` | 1 | - | |
 | `ak-js` | 1 | 1 | knowledge/ (13 files) |
 | `ak-writing` | 2 | - | knowledge/ (4 files), evals/ |
 

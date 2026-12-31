@@ -82,10 +82,10 @@
     {
       "name": "ak-security",
       "source": "./plugins/ak-security",
-      "description": "Security guidelines for secure code, LLM applications, and static analysis with Semgrep",
+      "description": "Security checklist for TypeScript web apps with React and Next.js: access control, Server Actions, XSS, sessions, supply chain, LLM features",
       "version": "1.80.3",
       "category": "security",
-      "keywords": ["security", "owasp", "llm-security", "semgrep", "static-analysis", "code-review"],
+      "keywords": ["security", "owasp", "nextjs", "react", "access-control", "llm-security"],
       "license": "MIT"
     },
     {

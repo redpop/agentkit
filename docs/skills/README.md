@@ -18,8 +18,8 @@ Skills are slash commands that users invoke directly in Claude Code via `/plugin
 | [quality](ak-meta/quality.md) | ak-meta | Assess plugin component quality with structured scoring |
 | [find-name](ak-naming/find-name.md) | ak-naming | Find and screen product, app and brand names |
 | [react-best-practices](ak-react/react-best-practices.md) | ak-react | React/Next.js performance optimization (65 rules) |
-| [react-doctor](ak-react/react-doctor.md) | ak-react | Scan React codebase for issues |
-| [coderabbit](ak-review/coderabbit.md) | ak-review | Automated code review with CodeRabbit |
+| [react-doctor](ak-react/react-doctor.md) | ak-react | Scan changed React code for issues |
+| [coderabbit](ak-review/coderabbit.md) | ak-review | Run a CodeRabbit review or set up `.coderabbit.yaml` |
 | [finalize](ak-review/finalize.md) | ak-review | Task completion workflow |
 | [workflow](ak-review/workflow.md) | ak-review | Generate or audit task completion workflows |
 | [deps](ak-review/deps.md) | ak-review | Generate or audit a project-specific dependency update skill |
@@ -29,8 +29,6 @@ Skills are slash commands that users invoke directly in Claude Code via `/plugin
 | [setup](ak-review/setup.md) | ak-review | Guided configuration for the execute skill |
 | [explain](ak-review/explain.md) | ak-review | Explain a code snippet's purpose, mechanics, and notable patterns |
 | [explain-mr](ak-review/explain-mr.md) | ak-review | Walk through a merge request or pull request as a learning unit |
-| [code-security](ak-security/code-security.md) | ak-security | OWASP security guidelines for 15+ languages |
-| [llm-security](ak-security/llm-security.md) | ak-security | OWASP Top 10 for LLM Applications |
-| [semgrep](ak-security/semgrep.md) | ak-security | Semgrep static analysis scanning |
+| [code-security](ak-security/code-security.md) | ak-security | Security checklist for React and Next.js apps |
 | [unslop](ak-writing/unslop.md) | ak-writing | Remove AI-slop patterns from German and English prose |
 | [clear-docs-de](ak-writing/clear-docs-de.md) | ak-writing | Clear German technical docs, loosely based on ASD-STE100 |
