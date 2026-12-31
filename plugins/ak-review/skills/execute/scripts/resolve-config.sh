@@ -134,6 +134,14 @@ if [ -n "$TIMEOUT_SECS" ] && ! printf '%s' "$TIMEOUT_SECS" | grep -Eq '^[1-9][0-
   exit 1
 fi
 
+case "$FIX_THRESHOLD" in
+  critical | high | medium | low) ;;
+  *)
+    echo "resolve-config.sh: fix_threshold must be one of critical, high, medium, low (got: ${FIX_THRESHOLD})" >&2
+    exit 1
+    ;;
+esac
+
 MISSING=""
 [ -z "$TOOL" ] && MISSING="${MISSING}tool "
 [ -z "$MODEL" ] && MISSING="${MISSING}model "
@@ -199,6 +207,16 @@ Or pass them for a single run: --tool <name> --model <model>
 
 For a guided setup that writes this file for you: /ak-review:setup
 EOF
+  exit 1
+fi
+
+# `tool` becomes part of a path that is executed: `<tool>-efforts.sh` below, and
+# the preflight and adapter scripts in the skill. The project config is a file in
+# the reviewed repository, so an unchecked value lets that repository choose the
+# script: `../../../<repo>/x` ran the repository's own `x-efforts.sh`.
+if ! [[ "$TOOL" =~ ^[a-z0-9-]+$ ]] || [ ! -f "${SCRIPT_DIR}/${TOOL}-adapter.sh" ]; then
+  echo "resolve-config.sh: no adapter for tool \"${TOOL}\"." >&2
+  echo "resolve-config.sh: implemented: $(cd "$SCRIPT_DIR" && printf '%s\n' *-adapter.sh | sed 's/-adapter\.sh$//' | paste -sd ' ' -)" >&2
   exit 1
 fi
 

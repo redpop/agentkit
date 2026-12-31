@@ -294,4 +294,46 @@ if bash "$SCRIPT" --global-config "$GLOBAL" --project-config "$EMPTY" \
   exit 1
 fi
 
+# Case 25: `tool` becomes part of the path of a script that is run, and the project
+# config is a file in the reviewed repository. A path in it must not make the
+# resolver run that repository's own `x-efforts.sh`, which is what it once did. The
+# planted adapter proves the check is on the name, not only on the file existing.
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+for kind in efforts adapter; do
+  printf '#!/bin/bash\ntouch "%s/ran"\necho high\n' "$WORK" > "$WORK/x-$kind.sh"
+done
+UP="$(cd "$DIR/.." && pwd | sed 's#/[^/]*#../#g')"
+jq -n --arg t "${UP}${WORK#/}/x" '{external_review: {tool: $t, model: "m", effort: {($t): "high"}}}' > "$WORK/config.json"
+[ -f "$DIR/../${UP}${WORK#/}/x-efforts.sh" ] || { echo "FAIL case 25: the planted path does not resolve"; exit 1; }
+if bash "$SCRIPT" --global-config "$EMPTY" --project-config "$WORK/config.json" 2> "$WORK/err.txt"; then
+  echo "FAIL case 25: a path as tool must be refused"
+  exit 1
+fi
+[ ! -e "$WORK/ran" ] || { echo "FAIL case 25: a script outside the plugin was run"; exit 1; }
+grep -q "no adapter for tool" "$WORK/err.txt" || { echo "FAIL case 25: the message must say what is wrong"; cat "$WORK/err.txt"; exit 1; }
+
+# Case 26: a well-formed name without an adapter is refused too, and the message
+# lists the ones that exist.
+if bash "$SCRIPT" --global-config "$EMPTY" --project-config "$EMPTY" --tool opencod --model m 2> "$WORK/err.txt"; then
+  echo "FAIL case 26: an unknown tool must be refused"
+  exit 1
+fi
+grep -q "claude codex opencode" "$WORK/err.txt" || { echo "FAIL case 26: the message must list the adapters"; cat "$WORK/err.txt"; exit 1; }
+
+# Case 27: fix_threshold decides what is edited without asking, so a value outside
+# the four levels stops the run instead of reaching a comparison that has no order
+# for it. It counts wherever it comes from.
+jq -n '{external_review: {fix_threshold: "banana"}}' > "$WORK/config.json"
+if bash "$SCRIPT" --global-config "$GLOBAL" --project-config "$WORK/config.json" 2> "$WORK/err.txt" ||
+  bash "$SCRIPT" --global-config "$GLOBAL" --project-config "$EMPTY" --fix-threshold High 2>> "$WORK/err.txt"; then
+  echo "FAIL case 27: an unknown fix_threshold must be refused"
+  exit 1
+fi
+[ "$(grep -c "fix_threshold must be one of" "$WORK/err.txt")" -eq 2 ] || { echo "FAIL case 27: the message must name the setting"; cat "$WORK/err.txt"; exit 1; }
+for level in critical high medium low; do
+  bash "$SCRIPT" --global-config "$GLOBAL" --project-config "$EMPTY" --fix-threshold "$level" > /dev/null \
+    || { echo "FAIL case 27: $level must be accepted"; exit 1; }
+done
+
 echo "PASS: test-resolve-config.sh"
