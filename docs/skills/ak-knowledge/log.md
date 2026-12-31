@@ -57,4 +57,3 @@ on the CORS fix and ignore the others.
 ## Related
 
 - [refresh](./refresh.md) -- maintain and update existing solution docs
-- `solution-reviewer` agent -- reviews document quality in Phase 3

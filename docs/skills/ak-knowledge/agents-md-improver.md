@@ -76,6 +76,5 @@ targeted improvements; there are no arguments, so discovery is automatic and sco
 
 ## Related
 
-- [agents-md](./agents-md.md) -- convert CLAUDE.md to AGENTS.md with symlinks
 - [refresh](./refresh.md) -- maintain solution docs (complementary maintenance skill)
 - [/ak-review:workflow](../ak-review/workflow.md) -- generate or audit the Task completion workflow section (this skill delegates to it when the `ak-review` plugin is installed)

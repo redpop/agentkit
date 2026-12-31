@@ -132,7 +132,8 @@ Example: OpenAI's Codex repository contains 88 AGENTS.md files.
 
 ### Claude Code
 
-Reads `CLAUDE.md` natively. Use a symlink for dual compatibility:
+Reads `CLAUDE.md`, and since 2.1.277 also `AGENTS.md` where no `CLAUDE.md` exists. A symlink serves older
+versions:
 
 ```bash
 # Create AGENTS.md as the source, symlink CLAUDE.md
