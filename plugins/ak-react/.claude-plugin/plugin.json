@@ -1,7 +1,7 @@
 {
   "name": "ak-react",
   "description": "Scans changed React and Next.js code with react-doctor",
-  "version": "1.80.3",
+  "version": "2.0.0",
   "author": {
     "name": "redpop",
     "url": "https://github.com/redpop"

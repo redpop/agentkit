@@ -1,7 +1,7 @@
 {
   "name": "ak-js",
   "description": "JavaScript config check — finds problems between package.json, tsconfig, lockfiles, .npmrc and framework configs that no single tool reports",
-  "version": "1.80.3",
+  "version": "2.0.0",
   "author": {
     "name": "redpop",
     "url": "https://github.com/redpop"
