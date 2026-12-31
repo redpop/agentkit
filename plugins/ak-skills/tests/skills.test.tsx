@@ -7,6 +7,9 @@ const T = new Date(2026, 10, 1, 9, 5).getTime()
 // The chat's id: a test moves it on as a /clear does.
 const chat = { id: 'S1' }
 
+// The commands the mod registered in the current test.
+const registered: { name: string; isImmediate: boolean }[] = []
+
 // The engine beneath the plugin: the clock, the store, the toasts and the panes opened.
 const engine = (on: On, stored: Record<string, unknown> = {}, lang = 'en_US.UTF-8') => {
   const clock = mock.clock(on, { now: T })
@@ -24,7 +27,12 @@ const engine = (on: On, stored: Record<string, unknown> = {}, lang = 'en_US.UTF-
   on('session.id', () => ({ value: chat.id }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  registered.length = 0
+  on('command.register', (_, e) => {
+    registered.push({ name: e.name, isImmediate: e.immediate === true })
+
+    return { value: { command: e.name } }
+  })
   on('ui.toast', (_, e) => {
     toasts.push(e.text)
 
@@ -138,6 +146,13 @@ const PANE = {
 } as const
 
 const texts = async (ui: { findAll: (q: { type: 'Text' }) => Promise<{ text?: string }[]> }) => (await ui.findAll({ type: 'Text' })).map(t => t.text)
+
+test('the commands run while a turn is in flight', OWNED, async ($, on) => {
+  engine(on)
+  await start($)
+  expect(registered.length).toBeGreaterThan(0)
+  expect(registered.filter(one => !one.isImmediate)).toEqual([])
+})
 
 test('counts the skills Claude runs and marks those of the current prompt', OWNED, async ($, on) => {
   const { clock } = engine(on)

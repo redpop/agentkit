@@ -156,7 +156,7 @@ export const register: Register = on => {
     } catch {
       isSwitched = false
     }
-    await $.command.register({ name: COMMAND, description: t.command })
+    await $.command.register({ name: COMMAND, description: t.command, immediate: true })
     await publish(() => $.mods.isOn({ name: NAME }), async () => $.mods.segment(await segmentNow($)))
 
     return next(e)

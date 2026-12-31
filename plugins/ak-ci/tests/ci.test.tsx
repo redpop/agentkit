@@ -99,6 +99,9 @@ const GH_SUCCESS = [
   checkRun(2, 'tests', 'completed', 'success', '2026-10-29T10:04:51Z'),
 ]
 
+// The commands the mod registered in the current test.
+const registered: { name: string; isImmediate: boolean }[] = []
+
 // The engine beneath the plugin: the clock, glab as the test sets GitLab, the toasts, and the
 // prompt box with a draft.
 const engine = (on: On, { draft = '', isFilled = true, clipboard = true } = {}) => {
@@ -154,7 +157,12 @@ const engine = (on: On, { draft = '', isFilled = true, clipboard = true } = {}) 
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: '/' }))
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  registered.length = 0
+  on('command.register', (_, e) => {
+    registered.push({ name: e.name, isImmediate: e.immediate === true })
+
+    return { value: { command: e.name } }
+  })
   on('turn.complete', () => ({ text: 'hi' }))
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('tool.call', () => ({ result: output }))
@@ -258,6 +266,13 @@ const bash = async ($: Engine, command: string, result?: { stdout?: string; stde
 const standIn = ($: Engine, args: 'on' | 'off') => run($, 'stand-in', args)
 // The fetches made: the first call of each.
 const fetches = (runs: string[], call = MRS) => runs.filter(line => line === call).length
+
+test('the commands run while a turn is in flight', OWNED, async ($, on) => {
+  engine(on)
+  await start($)
+  expect(registered.length).toBeGreaterThan(0)
+  expect(registered.filter(one => !one.isImmediate)).toEqual([])
+})
 
 test('no segment outside GitLab', OWNED, async ($, on) => {
   const { clock, toasts, set } = engine(on)

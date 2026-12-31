@@ -73,7 +73,7 @@ export const register: Register = on => {
   // new one starts with the standard set.
   on('session.start', async ($, e, next) => {
     const t = texts(await learnLanguage($))
-    await $.command.register({ name: 'ak-mods', description: t.command })
+    await $.command.register({ name: 'ak-mods', description: t.command, immediate: true })
     const id = await restoreChat?.()
 
     // The chat being resumed is kept whatever its age: its switches were just read.

@@ -336,12 +336,12 @@ test('the next turn after a resume writes the new chat into the state', { plugin
   expect(await call($, 'ak-a', 'switches')).toEqual({ 'ak-a': true })
 })
 
-test('/ak-mods is registered even when the store fails', { plugins: PLUGINS }, async ($, on) => {
-  const registered: string[] = []
+test('/ak-mods is registered, to run also during a turn, even when the store fails', { plugins: PLUGINS }, async ($, on) => {
+  const registered: { name: string; immediate?: true }[] = []
   on('session.id', () => ({ value: 'S1' }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('command.register', (_, e) => {
-    registered.push(e.name)
+    registered.push({ name: e.name, immediate: e.immediate })
 
     return { value: { command: e.name } }
   })
@@ -352,7 +352,7 @@ test('/ak-mods is registered even when the store fails', { plugins: PLUGINS }, a
   }
 
   await start($).catch(() => undefined)
-  expect(registered).toContain('ak-mods')
+  expect(registered).toEqual([{ name: 'ak-mods', immediate: true }])
 })
 
 test('old sessions are pruned', { plugins: PLUGINS }, async ($, on) => {

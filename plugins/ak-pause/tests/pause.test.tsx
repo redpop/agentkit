@@ -16,6 +16,9 @@ const running = (minutes: number, now = T): Block => ({
   day: { date: '2026-10-29', breaks: 0, longest: 0 },
 })
 
+// The commands the mod registered in the current test.
+const registered: { name: string; isImmediate: boolean }[] = []
+
 // The engine beneath the plugin: the clock, the store the sessions share (its writes counted, a
 // read that fails on demand), the toasts, the notifications and the system's last input. Without
 // `system.lastInput`, `ioreg` is missing, as on Linux and Windows. During `system.sleep` the Mac
@@ -73,7 +76,12 @@ const engine = (on: On, stored: Record<string, unknown> = {}, { isFailing = fals
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.end', (_, e) => ({ sessionId: e.sessionId }))
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  registered.length = 0
+  on('command.register', (_, e) => {
+    registered.push({ name: e.name, isImmediate: e.immediate === true })
+
+    return { value: { command: e.name } }
+  })
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('prompt.edit', (_, e) => ({ text: e.text + e.inputText, cursor: e.start + e.inputText.length }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
@@ -169,6 +177,13 @@ const turn = ($: Engine, agentId?: string) =>
   $.turn.complete({ turnId: 'T1', reason: 'answer', answer: 'hi', durationMs: 1, isAborted: false, ...(agentId ? { agentId } : {}) })
 const run = ($: Engine, command: string, args = '') =>
   $.command.run({ command, args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
+
+test('the commands run while a turn is in flight', OWNED, async ($, on) => {
+  engine(on)
+  await start($)
+  expect(registered.length).toBeGreaterThan(0)
+  expect(registered.filter(one => !one.isImmediate)).toEqual([])
+})
 
 test('an input starts the count', OWNED, async ($, on) => {
   const { clock, toasts } = engine(on)
