@@ -226,7 +226,7 @@ that gets killed just short of finishing.
 - No adapter needs a permission config of your own, and none lets the external agent run your tests:
   the skill does that itself after fixing. Codex runs with `--sandbox read-only`, which makes the
   report-only contract structural. Claude Code runs with `--restricted`, which ignores settings files,
-  hooks and MCP servers and confines file reads to the repository. OpenCode runs as an agent that may
+  hooks and MCP servers and confines the file tools to the repository; `git diff` can still read a file outside it. OpenCode runs as an agent that may
   only read, search and call four git subcommands; your own OpenCode rules do not apply to it. **That
   last one is a guard, not a sandbox** — OpenCode checks commands by their text, and some shell
   constructs get past it — so use Codex for code you do not trust

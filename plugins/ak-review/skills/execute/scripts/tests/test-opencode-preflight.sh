@@ -69,4 +69,13 @@ for v in "opencode v2.7.0" "2.7.0"; do
   grep -q -- "--tool" <<< "$ERRTXT" || fail "case 4: the message must mention the escape hatch"
 done
 
+# Case 5: the same answers under zsh, where it is installed.
+if command -v zsh > /dev/null 2>&1; then
+  write_fake "1.19.6"
+  PATH="$WORK/bin:$PATH" zsh "$SCRIPT" > /dev/null 2>&1 || fail "case 5: V1 must pass under zsh"
+  write_fake "2.7.0"
+  ERRTXT=$(PATH="$WORK/bin:$PATH" zsh "$SCRIPT" 2>&1 >/dev/null) && fail "case 5: V2 must be refused under zsh"
+  grep -q "OpenCode V2" <<< "$ERRTXT" || fail "case 5: the message must name the version"
+fi
+
 echo "PASS: test-opencode-preflight.sh"
