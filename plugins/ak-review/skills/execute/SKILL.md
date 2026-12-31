@@ -513,8 +513,9 @@ below were measured on `2.1.240`.
 - **Read-only takes three layers; the allowlist alone did not hold.** The adapter allows only reading
   tools, sub-agents and four `git` subcommands. `--restricted --strict-mcp-config` keeps out settings
   files, hooks and MCP servers, because an allow rule in the user's own settings adds to that list, and
-  confines file reads to the working directory. A deny rule covers git's `--output`, which writes a
-  file. `WebFetch` is not available, so text in the reviewed code cannot have files sent away.
+  confines the file tools to the working directory. A deny rule covers git's `--output`, which writes
+  a file. **`git diff` still reads files outside it**, since it compares any two paths. `WebFetch` is
+  not available, so what is read can end up in the report and at the model provider, not elsewhere.
   **Never grant `Bash` wholesale** — an unrestricted shell is a write path no deny-list can close.
 - **Credentials from a settings file do not reach the run** (`apiKeyHelper`, `env`), because
   `--restricted` ignores those files. A `claude auth login` session and environment variables do.

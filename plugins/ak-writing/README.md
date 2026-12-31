@@ -33,11 +33,10 @@ back clean, so a skill change that overflags fails.
 
 ## Usage
 
-```bash
-# Install the plugin
-/plugin install ak-writing@ak-marketplace
+In the Claude Code prompt:
 
-# Use the skill
+```text
+/plugin install ak-writing@ak-marketplace
 /ak-writing:unslop --check README.md
 /ak-writing:unslop docs/guide.md
 /ak-writing:unslop --rewrite

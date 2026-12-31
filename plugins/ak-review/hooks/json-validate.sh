@@ -30,7 +30,8 @@ STRING = r'("(?:\\.|[^"\\])*")'
 text = open(sys.argv[1], encoding="utf-8-sig").read()
 text = re.sub(STRING + r"|//[^\n]*|/\*.*?\*/", lambda m: m.group(1) or " ", text, flags=re.S)
 if sys.argv[2] != ".eslintrc.json":
-    text = re.sub(STRING + r"|,(?=\s*[}\]])", lambda m: m.group(1) or "", text, flags=re.S)
+    # Only after a value: `{,}` and `[,]` are broken in JSONC too.
+    text = re.sub(STRING + r"|(?<=[\w\"}\]])\s*,(?=\s*[}\]])", lambda m: m.group(1) or "", text, flags=re.S)
 json.loads(text)
 PY
       ;;

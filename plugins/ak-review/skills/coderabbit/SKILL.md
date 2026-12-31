@@ -94,8 +94,8 @@ is not evidence of a missing plan. Then skip ahead to the configuration check.
 whether the repository belongs to the key's organization. A key's organization is fixed — `coderabbit
 auth org` refuses to switch it — while a browser login searches every organization it can reach, so a
 repository the key's organization has not connected fails here by design. If it does belong there,
-nothing local will fix it: stop, and offer the browser login (`coderabbit auth login`, a step only the
-user can take) as the fallback.
+nothing local will fix it. In both cases stop, and offer the browser login (`coderabbit auth login`,
+a step only the user can take) as the fallback.
 
 **Any other `authType`** — an OAuth session. Then read the rendered output:
 

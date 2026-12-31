@@ -108,15 +108,16 @@ The most common serious flaw, and invisible to pattern scanners: the code works,
 ## 6. Outgoing requests, files, queries
 
 - **Requests to a URL the user influences (SSRF):** allow a list of hosts. If any host must work, resolve
-  the name, refuse private, loopback and link-local addresses, connect to exactly the address you
-  checked, and repeat this for every redirect.
+  the name, refuse private, loopback and link-local addresses, and connect to exactly the address you
+  checked. Either way, check every redirect target the same way or do not follow redirects.
 - `images.remotePatterns`: name protocol, host and path. `hostname: '**'` turns the image optimizer into
   an open proxy. Leave `dangerouslyAllowSVG` and `dangerouslyAllowLocalIP` off.
 - **SQL:** use the ORM or tagged templates that bind parameters. Check every `$queryRawUnsafe`,
   `sql.raw` and concatenated `ORDER BY`; column names come from a fixed list. In document databases,
   refuse objects where a string is expected.
 - **Paths:** `path.join` does not contain `..`. Resolve the path and check that it stays below the base
-  directory plus separator. Better, store files under a generated name.
+  directory plus separator. Where users can create symlinks, compare the `fs.realpath` of both.
+  Better, store files under a generated name.
 - **Uploads:** limit the size, decide the type by content, serve them with
   `Content-Disposition: attachment` or from a separate domain. An SVG or HTML file on your own domain
   is an XSS.

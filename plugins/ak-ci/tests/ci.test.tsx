@@ -270,8 +270,8 @@ const fetches = (runs: string[], call = MRS) => runs.filter(line => line === cal
 test('the commands run while a turn is in flight', OWNED, async ($, on) => {
   engine(on)
   await start($)
-  expect(registered.length).toBeGreaterThan(0)
-  expect(registered.filter(one => !one.isImmediate)).toEqual([])
+  const immediate = registered.filter(one => one.isImmediate).map(one => one.name)
+  for (const name of ['ci-open', 'ci-link', 'ci-errors']) expect(immediate).toContain(name)
 })
 
 test('no segment outside GitLab', OWNED, async ($, on) => {

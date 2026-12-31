@@ -20,8 +20,8 @@ No arguments. The skill runs this command in the current project:
 npx -y react-doctor@latest . --verbose --scope changed --include-untracked --no-telemetry --no-supply-chain
 ```
 
-`--scope changed` limits the scan to changed files, and `--include-untracked` adds new ones that git does
-not know yet. For committed work the skill adds `--base <branch>`. The two `--no-` flags keep the run
+`--scope changed` reports only issues that the changes introduced, not older ones in the same files
+(`--scope files` reports those too). `--include-untracked` adds new files that git does not know yet. For committed work the skill adds `--base <branch>`. The two `--no-` flags keep the run
 from sending data about the project; the 0-100 score comes from a web service and is missing then.
 
 ## Examples

@@ -13,10 +13,9 @@ For Vercel's performance rules, which this plugin used to copy, install the orig
 
 ## Usage
 
-```bash
-# Install the plugin
-/plugin install ak-react@ak-marketplace
+In the Claude Code prompt:
 
-# Use the skill
+```text
+/plugin install ak-react@ak-marketplace
 /ak-react:react-doctor
 ```

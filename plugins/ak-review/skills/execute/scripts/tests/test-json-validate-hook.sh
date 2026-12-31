@@ -54,6 +54,9 @@ check 0 tsconfig.json '{"u": "https://x/*", "p": ["@/*", "a\"//b", ",]"], /* c *
 
 # Case 4: a really broken JSONC file is still reported.
 check 2 tsconfig.json '{"a": 1 "b": 2}'
+check 2 tsconfig.json '{,}'
+check 2 tsconfig.json '{"files": [,]}'
+check 2 tsconfig.json '{"files": [1,,]}'
 check 2 tsconfig.json '{"a": 1 /* never closed }'
 check 2 tsconfig.json '{"a": "// not closed}'
 

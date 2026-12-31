@@ -42,8 +42,10 @@ fi
 # stdin is redirected because opencode can wait on an inherited one, see
 # opencode-adapter.sh.
 VERSION=$(opencode --version < /dev/null 2> /dev/null || true)
-if [[ "$VERSION" =~ ^(opencode[[:space:]]+)?v?([0-9]+)\.[0-9]+\.[0-9]+ ]] && [ "${BASH_REMATCH[2]}" -ge 2 ]; then
-  echo "opencode-preflight.sh: found OpenCode V${BASH_REMATCH[2]} (${VERSION}), but this adapter supports V1 only." >&2
+# sed, not `=~`: zsh does not fill BASH_REMATCH.
+MAJOR=$(printf '%s\n' "$VERSION" | sed -nE '1s/^(opencode[[:space:]]+)?v?([0-9]+)\.[0-9]+\.[0-9]+.*/\2/p')
+if [ -n "$MAJOR" ] && [ "$MAJOR" -ge 2 ]; then
+  echo "opencode-preflight.sh: found OpenCode V${MAJOR} (${VERSION}), but this adapter supports V1 only." >&2
   echo "Put OpenCode V1 (npm package opencode-ai, version 1.x) first on PATH, or point /ak-review:execute at a different tool with --tool." >&2
   exit 1
 fi
