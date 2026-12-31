@@ -356,7 +356,7 @@ the GitHub/GitLab release UIs read.
 version has a changelog entry, so one without a tag is a release nobody can check out:
 
 ```bash
-git log --format='%H %s' | grep -E '^[0-9a-f]+ chore: release v[0-9]+\.[0-9]+\.[0-9]+$' |
+git log --format='%H %s' | grep -E '^[0-9a-f]+ chore: release v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$' |
   while read -r hash subject; do
     v="${subject##* }"
     git rev-parse -q --verify "refs/tags/$v" > /dev/null || echo "untagged: $v $hash"
@@ -385,9 +385,12 @@ git push --atomic --follow-tags
 a commit the branch does not have, and a workflow that starts on tags releases it.
 
 **A Claude Code cloud session cannot push tags**: its proxy accepts branches only
-(`CLAUDE_CODE_REMOTE` is `true` there). Then stop after Step 6: push the release commit on a branch,
-open a PR, and give the user the commands for Steps 7 and 8 to run locally once it is merged, with
-the tag on the release commit.
+(`CLAUDE_CODE_REMOTE` is `true` there). Then stop after Step 6, push the release commit on a branch
+and open a PR **titled exactly like the release commit**: a squash merge takes the title as subject,
+and Step 1 finds releases by it. Give the user the commands to run locally after the merge: update the
+default branch, find the release commit on it with Step 1's search, tag that one, push. A squash or
+rebase merge creates a new commit, so a tag on the branch's own commit would point outside the default
+branch.
 
 `--follow-tags` pushes the annotated tags reachable from what is being pushed, which covers the
 backfilled ones as well. Publishing a provider-side release (`gh release create`,
