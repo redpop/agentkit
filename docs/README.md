@@ -8,7 +8,7 @@ AgentKit provides 20 plugins with specialized skills, agents, hooks, and mods fo
 
 | Category | Count | Description |
 |----------|-------|-------------|
-| [Skills](skills/) | 28 | Slash commands invoked by the user |
+| [Skills](skills/) | 26 | Slash commands invoked by the user |
 | [Agents](agents/) | 8 | Specialized sub-agents for autonomous tasks |
 | [Hooks](hooks/) | 10 plugins | Automated actions on tool events |
 | [Mods](mods/) | 8 plugins | Interface changes that the Mods pane switches on or off per chat |
