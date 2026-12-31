@@ -39,10 +39,9 @@ TIMEOUT_SECS="${AK_REVIEW_TIMEOUT_SECS:-1200}"
 TIMEOUT_MARKER="${RAW_OUTPUT_FILE}.timed-out"
 rm -f "$TIMEOUT_MARKER"
 
-# There is a SECOND failure mode, and it is not a slow run: opencode 1.18.21
-# intermittently produces zero bytes and never returns. Reproduced repeatedly on
-# 2026-08-22 across every model, provider, prompt shape and working directory,
-# including an empty one.
+# There is a SECOND failure mode, and it is not a slow run: opencode can produce
+# zero bytes and never return. First seen 2026-08-22 on 1.18.21, across every
+# model, provider, prompt shape and working directory, including an empty one.
 #
 # What localises it is opencode's OWN log (~/.local/share/opencode/log/opencode.log),
 # not the stream. A healthy run logs:
@@ -52,18 +51,19 @@ rm -f "$TIMEOUT_MARKER"
 #   message=loop ... step=0
 #   message=stream providerID=...   <- model called
 #
-# A stalled run logs `init` and then nothing, ever. So it dies inside SESSION
-# CREATION — a database write — before the first event and before the model is
-# reached. `opencode serve` started during one stall failed outright with
-# "database is locked", which points the same way.
+# A stalled run logs `init` and then nothing, ever, so the model is never reached.
 #
-# The root cause is upstream and was not isolated here: the DB was ruled out by
-# moving it aside (still stalled), config and plugins by running with an empty
-# XDG_CONFIG_HOME (still stalled, once the result was re-tested rather than
-# trusted), stale processes by checking for survivors (none), and a concurrent
-# instance by holding the DB open from a second process (no effect). It comes
-# and goes in windows of minutes, during which EVERYTHING stalls — so any single
-# comparison is worthless unless paired with a control run in the same minute.
+# INHERITED STDIN IS A PROVEN CAUSE. `opencode run` waits on a stdin that never
+# reaches end-of-file, which is what a harness passes to the commands it starts.
+# Measured 2026-12-31 on 1.19.6 with a local model: an open pipe and a harness's
+# own stdin stalled with exactly the log above, every time; the same command with
+# /dev/null finished. This adapter used to pass its stdin on, and
+# `run_with_watchdog` now redirects it. Never remove that redirection.
+#
+# It is a proven cause, not THE explanation for every stall seen before: one of
+# them came with `opencode serve` failing on "database is locked", and nobody
+# recorded what stdin was at the time. So the startup probe and the retries below
+# stay, for whatever else can keep a run from starting.
 #
 # What the adapter can do is fail honestly and fast. Burning the full 20-minute
 # ceiling on a run that has emitted nothing wastes the caller's time and tells
@@ -92,7 +92,7 @@ run_with_watchdog() {
   local had_monitor=0
   case "$-" in *m*) had_monitor=1 ;; esac
   set -m
-  "$@" > "$RAW_OUTPUT_FILE" 2> "$STDERR_FILE" &
+  "$@" < /dev/null > "$RAW_OUTPUT_FILE" 2> "$STDERR_FILE" &
   local cmd_pid=$!
 
   # The watchdog is started while `set -m` is still in effect so it gets its own
@@ -162,15 +162,15 @@ STDERR_FILE="${RAW_OUTPUT_FILE}.stderr"
 # `set -e` would abort before the exit code could be captured and the warning
 # emitted, so the invocation is deliberately guarded here instead.
 #
-# `--print-logs --log-level DEBUG` is not noise: on a stall, stderr is EMPTY,
-# which reads as "nothing went wrong" when in fact nothing happened. These flags
+# `--print-logs --log-level DEBUG` is not noise: without them stderr is EMPTY on
+# a stall, which reads as "nothing went wrong" when in fact nothing happened. These flags
 # are the only thing that produced any diagnostic at all while investigating the
 # zero-byte stall, and they cost nothing on a healthy run. The output lands in
 # the stderr sidecar, never in the JSON stream, so the extractors are unaffected.
 #
-# The startup stall is TRANSIENT — it appears in windows of minutes and then
-# clears — so retrying is the one response that actually recovers the run
-# instead of merely reporting it well.
+# A startup stall that is not down to stdin (see above) was observed to come in
+# windows of minutes and then clear, so retrying is the one response that
+# actually recovers the run instead of merely reporting it well.
 #
 # Retried ONLY on 125. Not on 124: that run holds partial output which is the
 # whole reason 124 is salvageable, and a retry would overwrite it. Not on any
@@ -202,6 +202,62 @@ if [ "$STARTUP_GRACE_SECS" -ge "$TIMEOUT_SECS" ]; then
   exit 1
 fi
 
+# The external agent must not change the repository, and opencode does not see to
+# that by itself: its default is `allow` for edits and for bash. Measured on a
+# default install, an agent told to report only created a file, exit 0, no warning.
+#
+# Everything is denied except reading, searching, sub-agents and four git
+# subcommands. The rules are evaluated in order and the LAST match wins:
+#   - `git diff *` with the space, because `git diff*` also covers
+#     `git difftool -x <command>`. The pattern matches a bare `git diff` too.
+#   - `*--ou*` denies `--output`, which writes a file, and its abbreviations.
+#   - `*>*` denies a redirection.
+#   - `external_directory` stays on `ask`: a run without a terminal rejects that
+#     automatically AND says so on stderr, which the warning further down reads.
+#
+# OPENCODE_PERMISSION alone does not enforce this, because opencode MERGES it into
+# the configured permissions. Measured on 1.19.6: a user's own `"touch *": "allow"`
+# survived, and so did everything under `agent.build.permission`. An agent the
+# configuration has never heard of has nothing to merge with, so the review runs as
+# one, and may start only a sub-agent restricted the same way, which cannot start
+# further ones. The name is random so that a config file in the reviewed repository
+# cannot address it. The variable is set as well: if opencode does not find the
+# agent it falls back to its default one, and this is then what still applies.
+#
+# THIS IS A GUARD, NOT A SANDBOX. opencode checks the commands it parses out of a
+# line, as they are spelled, and nothing else in it. Measured on 1.19.6: a bare
+# `> file`, `(git diff) > file` and `git diff --o""utput=file` still write, and
+# `export GIT_EXTERNAL_DIFF=<command>` ahead of `git diff` still runs that command.
+# Patterns cannot close that; denying bash outright would, but then the agent
+# cannot read a diff, which the delegate prompt asks it to do. Only the codex
+# adapter has a sandbox; use it on code you do not trust.
+AGENT="ak-review-$$-${RANDOM}${RANDOM}"
+OPENCODE_PERMISSION=$(jq -cn --arg worker "${AGENT}-worker" '{
+  "*": "deny",
+  read: {"*": "allow", "*.env": "deny", "*.env.*": "deny", "*.env.example": "allow"},
+  glob: "allow", grep: "allow", list: "allow", todowrite: "allow",
+  external_directory: "ask",
+  edit: "deny", webfetch: "deny",
+  bash: {"*": "deny",
+    "git diff *": "allow", "git log *": "allow", "git show *": "allow", "git status *": "allow",
+    "*--ou*": "deny", "*>*": "deny"},
+  task: {"*": "deny", ($worker): "allow"}
+}')
+
+# A value the user already has in OPENCODE_CONFIG_CONTENT is kept: it may be where
+# their provider is configured.
+[ -n "${OPENCODE_CONFIG_CONTENT:-}" ] || OPENCODE_CONFIG_CONTENT='{}'
+if ! OPENCODE_CONFIG_CONTENT=$(printf '%s' "$OPENCODE_CONFIG_CONTENT" \
+  | jq -ce --arg agent "$AGENT" --argjson permission "$OPENCODE_PERMISSION" '
+    .agent[$agent] = {mode: "primary", permission: $permission}
+    | .agent[$agent + "-worker"] = {mode: "subagent",
+        permission: ($permission + {task: "deny"}),
+        description: "Reviews one dimension of the change and reports its findings. Read-only."}' 2> /dev/null); then
+  echo "opencode-adapter.sh: OPENCODE_CONFIG_CONTENT is set but is not a plain JSON object, so the read-only agent cannot be added to it." >&2
+  exit 1
+fi
+export OPENCODE_PERMISSION OPENCODE_CONFIG_CONTENT
+
 while :; do
   ATTEMPT=$((ATTEMPT + 1))
   rm -f "$NEVER_STARTED_MARKER" "$TIMEOUT_MARKER"
@@ -210,10 +266,10 @@ while :; do
   # emitted, so the invocation is deliberately guarded here instead.
   set +e
   if [ -n "$EFFORT" ]; then
-    run_with_watchdog opencode run "$PROMPT_TEXT" --model "$MODEL" --variant "$EFFORT" \
+    run_with_watchdog opencode run "$PROMPT_TEXT" --agent "$AGENT" --model "$MODEL" --variant "$EFFORT" \
       --format json --print-logs --log-level DEBUG
   else
-    run_with_watchdog opencode run "$PROMPT_TEXT" --model "$MODEL" \
+    run_with_watchdog opencode run "$PROMPT_TEXT" --agent "$AGENT" --model "$MODEL" \
       --format json --print-logs --log-level DEBUG
   fi
   EXIT_CODE=$?
@@ -267,7 +323,7 @@ while :; do
   [ -f "$NEVER_STARTED_MARKER" ] && [ ! -s "$RAW_OUTPUT_FILE" ] || break
   [ "$ATTEMPT" -le "$STARTUP_RETRIES" ] || break
 
-  echo "opencode-adapter.sh: attempt ${ATTEMPT} stalled at startup (no output in ${STARTUP_GRACE_SECS}s); retrying in ${RETRY_WAIT_SECS}s - this failure is transient and usually clears." >&2
+  echo "opencode-adapter.sh: attempt ${ATTEMPT} stalled at startup (no output in ${STARTUP_GRACE_SECS}s); retrying in ${RETRY_WAIT_SECS}s." >&2
   sleep "$RETRY_WAIT_SECS"
 done
 
@@ -301,10 +357,10 @@ elif [ -f "$NEVER_STARTED_MARKER" ] && [ ! -s "$RAW_OUTPUT_FILE" ]; then
   rm -f "$NEVER_STARTED_MARKER" "$TIMEOUT_MARKER"
   EXIT_CODE=125
   echo "opencode-adapter.sh: STALLED AT STARTUP - opencode never produced any output within ${STARTUP_GRACE_SECS}s, across ${ATTEMPT} attempt(s), and was killed." >&2
-  echo "opencode-adapter.sh: this is NOT a slow review. opencode did not get past creating its session, so the model was never called and there is nothing to salvage - $RAW_OUTPUT_FILE is empty." >&2
-  echo "opencode-adapter.sh: this is a known, intermittent opencode failure (seen on 1.18.21), not a fault in the prompt or the model. It comes and goes in windows of minutes." >&2
+  echo "opencode-adapter.sh: this is NOT a slow review. There is nothing to salvage - $RAW_OUTPUT_FILE is empty. Either opencode did not get past creating its session, or its provider never answered." >&2
+  echo "opencode-adapter.sh: this is not a fault in the prompt or the model. The one proven cause, waiting on an inherited stdin, is ruled out here: this adapter passes /dev/null." >&2
   echo "opencode-adapter.sh: to diagnose, compare the tail of ~/.local/share/opencode/log/opencode.log against a healthy run: a good run logs 'init' then 'created id=ses_...'; a stalled one logs 'init' and stops. See also ${STDERR_FILE}." >&2
-  echo "opencode-adapter.sh: retrying later usually works. Raise the grace period with AK_REVIEW_STARTUP_GRACE_SECS if this machine is simply slow to start." >&2
+  echo "opencode-adapter.sh: earlier stalls came in windows of minutes, so retrying later may work. Raise the grace period with AK_REVIEW_STARTUP_GRACE_SECS if this machine is simply slow to start." >&2
 elif [ -f "$TIMEOUT_MARKER" ] || [ -f "$NEVER_STARTED_MARKER" ]; then
   # Either the ceiling fired, or the startup probe killed a run that turned out
   # to have produced output after all (it flushed while being signalled). Both
@@ -337,6 +393,20 @@ if grep -q "auto-rejecting" "$STDERR_FILE" 2> /dev/null; then
   grep "auto-rejecting" "$STDERR_FILE" 2> /dev/null | head -5 | sed 's/^/opencode-adapter.sh:   denied: /' >&2
   [ "$DENIED_COUNT" -gt 5 ] && echo "opencode-adapter.sh:   … and $((DENIED_COUNT - 5)) more; see $STDERR_FILE" >&2
   echo "opencode-adapter.sh: judge these before trusting the report - a denied source path means the review never read what it describes." >&2
+fi
+
+# A rule that says `deny` leaves no trace on stderr: opencode reports it only as a
+# failed tool call in the stream and goes on. A review whose `git merge-base` was
+# denied may then describe a diff it never saw, so the count is announced here.
+if [ -s "$RAW_OUTPUT_FILE" ]; then
+  BLOCKED=$(jq -Rr 'fromjson? | select(.type? == "tool_use" and .part.state.status? == "error")
+    | select(.part.state.error? // "" | tostring | contains("rule which prevents you from using"))
+    | "\(.part.tool): \(.part.state.input | .command? // .filePath? // tostring)" | gsub("\n"; " ") | .[0:200]' \
+    "$RAW_OUTPUT_FILE" 2> /dev/null || echo "")
+  if [ -n "$BLOCKED" ]; then
+    echo "opencode-adapter.sh: WARNING - the read-only rules blocked $(grep -c '' <<< "$BLOCKED") tool call(s); check that the review read what it describes:" >&2
+    head -5 <<< "$BLOCKED" | sed 's/^/opencode-adapter.sh:   blocked: /' >&2
+  fi
 fi
 
 # Did the TOOL refuse, as opposed to failing or timing out? Measured 2026-08-31:

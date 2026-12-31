@@ -35,8 +35,17 @@ if ! command -v claude > /dev/null 2>&1; then
   exit 1
 fi
 
-if claude auth status 2> /dev/null | jq -e '.loggedIn == false' > /dev/null 2>&1; then
+# `claude auth status` exits 1 when it is logged out, so its status is dropped
+# here: under `pipefail` a direct pipe into jq turned that 1 into "not logged
+# out", and this check never fired. The JSON is the signal, not the exit code.
+#
+# `--restricted` because the adapter runs with it: credentials that come from a
+# settings file (`apiKeyHelper`, `env`) do not exist for the review, and without
+# the flag this check would answer for a different setup. Measured on 2.1.358.
+STATUS=$(claude --restricted auth status 2> /dev/null || true)
+if printf '%s' "$STATUS" | jq -e '.loggedIn == false' > /dev/null 2>&1; then
   echo "claude-preflight.sh: \`claude\` is installed but not authenticated." >&2
+  echo "Credentials from a settings file (apiKeyHelper, env) do not count: the review runs without settings files. Export them as environment variables instead." >&2
   echo "Run \`claude auth login\` and try again, or point /ak-review:execute at a different tool with --tool." >&2
   exit 1
 fi

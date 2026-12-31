@@ -1,7 +1,14 @@
 #!/bin/bash
 # Is this adapter ready to run a review?
 #
-# Checks: Is `opencode` on PATH?
+# Checks: Is `opencode` on PATH, and is it V1?
+#
+# The version matters because OpenCode V2 (npm: @opencode/cli) installs a command
+# of the same name that this adapter cannot drive. Measured on 2.7.0: it rejects
+# `--log-level DEBUG`, has no `--variant`, and renames the tools the extractors
+# look for. V1 (npm: opencode-ai) prints `1.19.6`, V2 prints `opencode v2.7.0`.
+# Only a version that reads as 2 or higher blocks. Output that carries no version
+# passes: being unable to answer the question is not answering it with "no".
 #
 # Does NOT check: Whether opencode is authenticated. An unauthenticated opencode fails
 # instantly and legibly ("no credentials" message from the tool itself), and the cost of
@@ -21,13 +28,22 @@
 # Parsing is unbounded — there is no finite list of escape classes to enumerate.
 # The only escape from the whack-a-mole is to not play: remove the auth check entirely.
 #
-# Exit 0 = PATH check passed (tool is installed).
-# Exit 1 = PATH check failed (tool is missing or not found on PATH).
+# Exit 0 = installed, and not provably V2.
+# Exit 1 = not found on PATH, or V2, with the fix on stderr.
 #
 set -euo pipefail
 
 if ! command -v opencode > /dev/null 2>&1; then
   echo "opencode-preflight.sh: \`opencode\` not found on PATH." >&2
-  echo "Install it from https://opencode.ai, or point /ak-review:execute at a different tool with --tool." >&2
+  echo "Install OpenCode V1 (\`npm install -g opencode-ai\`), or point /ak-review:execute at a different tool with --tool." >&2
+  exit 1
+fi
+
+# stdin is redirected because opencode can wait on an inherited one, see
+# opencode-adapter.sh.
+VERSION=$(opencode --version < /dev/null 2> /dev/null || true)
+if [[ "$VERSION" =~ ^(opencode[[:space:]]+)?v?([0-9]+)\.[0-9]+\.[0-9]+ ]] && [ "${BASH_REMATCH[2]}" -ge 2 ]; then
+  echo "opencode-preflight.sh: found OpenCode V${BASH_REMATCH[2]} (${VERSION}), but this adapter supports V1 only." >&2
+  echo "Put OpenCode V1 (npm package opencode-ai, version 1.x) first on PATH, or point /ak-review:execute at a different tool with --tool." >&2
   exit 1
 fi

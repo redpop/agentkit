@@ -97,17 +97,29 @@ run_with_watchdog() {
   return "$code"
 }
 
-# Read-only is enforced by an ALLOWLIST, not by the permission mode, and that
-# distinction was measured rather than assumed: with `--permission-mode plan`
-# alone, a probe run successfully created a file. Plan mode governs how Claude
-# Code *works*, not what it may touch.
+# Read-only takes three layers, and each was added because the one before it did
+# not hold on its own. Measured with the real CLI against a local model:
 #
-# The allowlist is the contract. Only reading tools and four read-only git
-# invocations are permitted, so there is no path to a write — not through the
-# Write tool, and not through a shell command either, which is the hole a
-# deny-list would leave open (`touch`, `>`, `sed -i`, … cannot be enumerated).
-# Verified: with this set, the agent reports it has no permitted way to create a
-# file, while `git log` and file reads work normally.
+# 1. An ALLOWLIST, because the permission mode is not one: with
+#    `--permission-mode plan` alone, a probe run created a file. Plan mode
+#    governs how Claude Code *works*, not what it may touch.
+# 2. `--restricted`, because an allowlist on the command line only ADDS to the
+#    rules in the settings files. With `Bash(touch:*)` allowed in the user's own
+#    settings, `touch` created a file; a `SessionStart` hook in the reviewed
+#    repository's `.claude/settings.json` ran as well; and `Read` returned a file
+#    outside the repository. `--restricted` ignores user, project and local
+#    settings and keeps the file tools inside the working directory.
+#    `--strict-mcp-config` leaves out the MCP servers, which it does not cover.
+# 3. A DENY rule for `--output`, because `git diff`, `git log` and `git show` all
+#    take it and write a file. It is spelled `--ou` to cover abbreviations.
+#
+# `--tools` names every tool that exists for the run; `--restricted` drops Bash
+# unless it is named there. WebFetch is absent on purpose: text in the reviewed
+# code can instruct the agent, and a fetch is how it would send files away.
+#
+# Verified on 2.1.358: none of the above got through, nor did a redirection, an
+# `export` ahead of `git diff`, `git -c`, `git difftool` or a command
+# substitution, while `git diff`, `git log` and file reads worked normally.
 #
 # `--permission-mode dontAsk` is what makes that workable unattended: there is
 # nobody to prompt, so anything outside the allowlist must fail rather than
@@ -118,11 +130,14 @@ CLAUDE_ARGS=(
   -p
   --output-format stream-json
   --verbose
+  --restricted
+  --strict-mcp-config
   --permission-mode dontAsk
   --forward-subagent-text
-  --allowed-tools Read Glob Grep Task WebFetch
+  --tools "Read,Glob,Grep,Agent,Bash"
+  --allowed-tools Read Glob Grep Agent
   "Bash(git log:*)" "Bash(git diff:*)" "Bash(git show:*)" "Bash(git status:*)"
-  --disallowed-tools Write Edit NotebookEdit
+  --disallowed-tools Write Edit NotebookEdit WebFetch "Bash(git *--ou*)"
   --model "$MODEL"
 )
 
