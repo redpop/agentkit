@@ -8,10 +8,10 @@
 Analyzes your changes, detects scope (small/medium/large), extracts ticket identifiers from branch
 names, and generates professional commit messages. Automatically detects
 the commit-prefix style already used on the branch — bracket (`[ABC-1234] feat: ...`) or plain
-(`ABC-1234 feat: ...`) — and continues it consistently. Delegates execution to the
-`git-workflow-specialist` agent for commit creation, conflict resolution, and code review.
+(`ABC-1234 feat: ...`) — and continues it consistently. It runs in
+the current session, which knows why the change was made.
 
-`--release` is the one operation that does not go through the agent: it bumps the version in
+`--release` bumps the version in
 whichever files the project actually carries it in, folds the changelog into a single release
 commit, tags that commit annotated, backfills tags for earlier releases that never got one, and
 pushes with `--atomic --follow-tags`, so a rejected branch keeps its tag back. A cloud session cannot
@@ -28,7 +28,6 @@ All arguments are `--`-prefixed flags. With no flag, the skill runs `--commit`.
 | Flag | What it does |
 |------|--------------|
 | `--commit` | Smart commit with scope-based, ticket-aware messaging (default if no flag is given) |
-| `--review` | Pre-commit code review of staged changes (no commit is created) |
 | `--resolve` | Merge conflict resolution using full codebase context |
 | `--push` | Commit, then push the branch to the remote |
 | `--force-push` | Commit, then push with `git push --force-with-lease` |
@@ -43,12 +42,6 @@ All arguments are `--`-prefixed flags. With no flag, the skill runs `--commit`.
 ```
 
 Generates an intelligent commit message for the current changes and commits them (defaults to `--commit`).
-
-```text
-/ak-git:operations --review
-```
-
-Runs a pre-commit code review of the staged changes without creating a commit (`--review`).
 
 ```text
 /ak-git:operations --push
@@ -85,7 +78,6 @@ The same, with the bump type given explicitly instead of derived.
 ## When to Use
 
 - Committing changes with auto-generated, context-aware messages
-- Reviewing staged changes before committing
 - Resolving merge conflicts with codebase context
 - Creating a PR/MR with an adaptive description in one step (`--pr` / `--ship`)
 - Cutting a release — version bump, changelog, commit, annotated tag, push (`--release`)
@@ -116,6 +108,5 @@ The same, with the bump type given explicitly instead of derived.
 
 ## Related
 
-- `git-workflow-specialist` agent -- handles the actual Git execution
-- [ak-review:coderabbit](../ak-review/coderabbit.md) -- review changes before committing
+- `/code-review` -- Claude Code's own review, before you commit
 - [ak-meta:changelog](../ak-meta/changelog.md) -- invoked by `--release` with `--no-commit`

@@ -1,6 +1,6 @@
 ---
 name: operations
-description: This skill should be used when the user asks to "commit changes", "smart commit", "resolve conflicts", "review changes", "create PR", "open merge request", "ship this", "cut a release", "bump the version", "tag a release", or needs Git workflow assistance with intelligent commit messages, PR creation, or the version-bump-changelog-tag release flow.
+description: This skill should be used when the user asks to "commit changes", "smart commit", "resolve conflicts", "create PR", "open merge request", "ship this", "cut a release", "bump the version", "tag a release", or needs Git workflow assistance with intelligent commit messages, PR creation, or the version-bump-changelog-tag release flow.
 ---
 
 # Git Operations
@@ -19,7 +19,6 @@ All arguments use `--` prefix:
 | Argument | Operation |
 |----------|-----------|
 | `--commit` | Smart commit with scope-based messaging (default if no argument given) |
-| `--review` | Pre-commit code review of staged changes |
 | `--resolve` | Merge conflict resolution with context |
 | `--pr` or `--ship` | Commit → Push → Create PR/MR in one flow |
 | `--push` | Push after commit |
@@ -28,8 +27,8 @@ All arguments use `--` prefix:
 
 ## Scope Detection
 
-**Scope and ticket detection below apply to the commit-producing operations. `--release` skips both**
-— a release commit carries no ticket and its scope is fixed; see *Execution: --release*.
+**Scope and ticket detection below apply to the commit-producing operations. `--release` skips
+both** — a release commit carries no ticket and its scope is fixed; see *Execution: --release*.
 
 Before executing, analyze change scope:
 
@@ -73,10 +72,7 @@ fi
 
 - If any subject matches `^\[<ticket-id>\]` (e.g., `[FOO-1] feat: ...`) →
   use **bracket style**: `[ABC-1234] type(scope): description`
-- Otherwise or if no prior commits found →
-  use **plain style**: `ABC-1234 type(scope): description`
-
-Pass the detected ticket and style to the git-workflow-specialist.
+- Otherwise or if no prior commits found → use **plain style**: `ABC-1234 type(scope): description`
 
 ## Message Convention
 
@@ -103,37 +99,38 @@ and says nothing about ticket prefixes has not decided the prefix question — t
 through to 2, then 3. Silence is not a prohibition, and reading it as one is how a branch's own
 ticket disappears from its commits.
 
-**Copy the section into the dispatch prompt; do not point at it.** Whether a Task-dispatched
-subagent inherits the project's instruction files is not something this skill should depend on
-either way — the same reason `--pr` builds a self-contained description rather than assuming
-shared context. Reading the file costs one tool call; a message that silently ignored the
-convention costs a rewritten commit.
+## Execution: --commit
 
-## Execution: --commit, --review, --resolve
+Do this in the current session, not in a subagent: this session knows why the change was made.
 
-Use Task tool with subagent_type="git-workflow-specialist":
-"Execute Git '$operation':
+1. Read `git diff HEAD` and the untracked files. Group the changes by purpose; where *Scope
+   Detection* says **Large**, propose the split before committing. If files are staged already
+   (`git diff --cached --name-only`), the user may have chosen them: commit just those, or ask when
+   the selection does not fit your groups. Otherwise they all end up in the first commit.
+2. Leave out secrets, debug code and temporary files, and say what you left out.
+3. Stage the files of one group by name. For a file that belongs to two groups, stage the matching
+   hunks with `git apply --cached`.
+4. Write the message by *Message Convention*, with the ticket prefix in the detected style. The
+   subject stays under 72 characters unless the project sets another limit. A body says why, where
+   the subject does not. **Never add Co-Authored-By lines.**
+5. Commit, repeat for the next group, then report each hash with its subject and files.
 
-**IMPORTANT**: NEVER include Co-Authored-By lines in commit messages.
+For a review before the commit, use `/code-review`.
 
-0. **Project Convention**: [paste the project's commit-message section here verbatim, or the
-   literal word `none` when the instruction files state no convention]. Where it is present it
-   overrides steps 1 and 2 on any point they disagree on — including the subject shape.
-1. **Ticket Prefix**: Apply the style detected above:
-   - Bracket: `[ABC-1234] feat(config): add feature`
-   - Plain: `ABC-1234 feat(config): add feature`
-   - No ticket detected: standard Conventional Commits without prefix
-2. **Convention Analysis**: Apply standard commit conventions, unless step 0 supplied the
-   project's own
-3. **Change Analysis**: Analyze changes with full codebase context
-4. **Message Generation**: Create professional commit messages with proper formatting
-5. **Execution**: Create commits, handle conflicts, or perform code review
+## Execution: --resolve
 
-Focus:
-
-- **commit**: Intelligent commit creation with scope-based messaging
-- **review**: Pre-commit code review of staged changes
-- **resolve/conflict-resolver**: Merge conflict resolution with context"
+1. `git status` names the operation in progress and the conflicting files. In a rebase the sides are
+   swapped: "ours" is the branch you rebase onto, "theirs" is your own commit.
+2. For each file, read the common base (`git show :1:<file>`), ours (`:2:`) and theirs (`:3:`), and
+   the commits that changed it. Say what each side wanted.
+3. Keep the intent of both sides. Where they contradict each other in behaviour, ask the user
+   instead of picking one. Lockfiles and generated files are not merged by hand: take one side and
+   regenerate.
+4. Look for conflicts without markers too, such as a function one side renamed and the other side
+   calls. Then check `git diff --check` for leftover markers and run the build and tests.
+5. Stage the files and finish with `git merge --continue`, `git rebase --continue` or
+   `git cherry-pick --continue`. Never `--abort` or `--skip` without asking: that discards work.
+6. Report per file which side or combination was kept, and why.
 
 ## Execution: --pr / --ship
 
@@ -218,7 +215,8 @@ gh api -X PATCH repos/{owner}/{repo}/pulls/<number> -f body="..."               
 **If the CLI is not installed**, print the PR/MR URL pattern and suggest the user create it manually
 or install the CLI.
 
-**If a PR/MR already exists** for this branch, report the URL and ask whether to update the description.
+**If a PR/MR already exists** for this branch, report the URL and ask whether to update the
+description.
 
 ### Step 6: Update Existing PR Description
 
@@ -352,8 +350,8 @@ git tag -a v<new-version> -m "Release v<new-version>"
 Annotated (`-a -m`), never lightweight: the tagger, date and message are what `git show <tag>` and
 the GitHub/GitLab release UIs read.
 
-**Then backfill any earlier release that was never tagged.** The gap does not heal on its own — every
-version has a changelog entry, so one without a tag is a release nobody can check out:
+**Then backfill any earlier release that was never tagged.** The gap does not heal on its own —
+every version has a changelog entry, so one without a tag is a release nobody can check out:
 
 ```bash
 git log --format='%H %s' | grep -E '^[0-9a-f]+ chore: release v[0-9]+\.[0-9]+\.[0-9]+$' |
