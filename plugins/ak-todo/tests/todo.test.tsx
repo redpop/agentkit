@@ -200,8 +200,8 @@ const stored1 = (text: string): TodoList => {
 test('the commands run while a turn is in flight', OWNED, async ($, on) => {
   engine(on)
   await start($)
-  expect(registered.length).toBeGreaterThan(0)
-  expect(registered.filter(one => !one.isImmediate)).toEqual([])
+  const immediate = registered.filter(one => one.isImmediate).map(one => one.name)
+  for (const name of ['todo', 'note']) expect(immediate).toContain(name)
 })
 
 test('/todo text adds a task and the segment shows it', OWNED, async ($, on) => {

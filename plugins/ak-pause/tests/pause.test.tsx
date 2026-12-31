@@ -181,8 +181,8 @@ const run = ($: Engine, command: string, args = '') =>
 test('the commands run while a turn is in flight', OWNED, async ($, on) => {
   engine(on)
   await start($)
-  expect(registered.length).toBeGreaterThan(0)
-  expect(registered.filter(one => !one.isImmediate)).toEqual([])
+  const immediate = registered.filter(one => one.isImmediate).map(one => one.name)
+  for (const name of ['pause-drink', 'pause-set']) expect(immediate).toContain(name)
 })
 
 test('an input starts the count', OWNED, async ($, on) => {

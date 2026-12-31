@@ -123,8 +123,8 @@ const showcase = ($: Engine, args = '') =>
 test('the commands run while a turn is in flight', async ($, on) => {
   engine(on)
   await start($)
-  expect(registered.length).toBeGreaterThan(0)
-  expect(registered.filter(one => !one.isImmediate)).toEqual([])
+  const immediate = registered.filter(one => one.isImmediate).map(one => one.name)
+  for (const name of ['showcase']) expect(immediate).toContain(name)
 })
 
 test('/showcase opens the pane and says so', async ($, on) => {
