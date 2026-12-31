@@ -4,7 +4,9 @@
 
 ## Overview
 
-Runs `react-doctor` to analyze a React codebase and produce a 0-100 health score with actionable diagnostics. Covers security vulnerabilities, performance bottlenecks, correctness bugs, and architecture smells. Designed to run after making changes as a quick validation step.
+Runs `react-doctor` on the changed files and reports security vulnerabilities, performance bottlenecks,
+correctness bugs, and architecture smells. Claude judges each finding against the code, fixes the real
+ones, and runs the scan again.
 
 ## Usage
 
@@ -12,14 +14,15 @@ Runs `react-doctor` to analyze a React codebase and produce a 0-100 health score
 /ak-react:react-doctor
 ```
 
-No arguments. The skill always runs the bundled command against the current project:
+No arguments. The skill runs this command in the current project:
 
 ```bash
-npx -y react-doctor@latest . --verbose --diff
+npx -y react-doctor@latest . --verbose --scope changed --include-untracked --no-telemetry --no-supply-chain
 ```
 
-The `.` scans the current working directory, `--verbose` expands each finding with detail, and `--diff` focuses the
-report on recently changed files.
+`--scope changed` limits the scan to changed files, and `--include-untracked` adds new ones that git does
+not know yet. For committed work the skill adds `--base <branch>`. The two `--no-` flags keep the run
+from sending data about the project; the 0-100 score comes from a web service and is missing then.
 
 ## Examples
 
@@ -27,8 +30,7 @@ report on recently changed files.
 /ak-react:react-doctor
 ```
 
-Scans the current React project and prints a 0-100 health score — invoked with no argument because the command
-target (`.`) and flags (`--verbose --diff`) are fixed by the skill.
+Scans the uncommitted changes and lists the findings, then fixes the ones that hold up.
 
 ## When to Use
 
@@ -39,8 +41,8 @@ target (`.`) and flags (`--verbose --diff`) are fixed by the skill.
 
 ## Best Practices
 
-- Fix errors (highest severity) first, then re-run to verify the score improved
-- Use `--diff` mode to focus on recently changed files
+- Fix errors first, then run it again
+- "No changed files" is not a pass: nothing was checked
 - Combine with [react-best-practices](./react-best-practices.md) for manual optimization guidance
 - Run regularly during development, not just before release
 
