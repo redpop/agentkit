@@ -30,10 +30,16 @@ main_status() {
   fi
   [ -n "$server" ] || { echo "?"; return; }
   out=$(whois -h "$server" "$1" 2>/dev/null)
-  if printf '%s' "$out" | grep -qiE 'no match|not found|no entries found|no data found|no object found|is (free|available)|status: *(free|available)'; then
+  # The status line first: some registries answer a free name with "domain: <name>" and
+  # "status: free". Then the record, before any phrase: a registered domain may say "not found" too.
+  # Phrases count only at the start of a line or after the name itself, so an error text that
+  # contains one stays "?".
+  if printf '%s' "$out" | grep -qiE '^[[:space:]]*(domain )?status:[[:space:]]*(free|available)[[:space:]]*$'; then
     echo "free"
   elif printf '%s' "$out" | grep -qiE "^ *domain( name)?: *$1"; then
     echo "taken"
+  elif printf '%s' "$out" | grep -qiE "^[^a-z0-9]*(no match|no entries found|no data found|no object found|(domain )?not found|.*$1['\"]?[ ,-]+(no match|not found|is (free|available)))"; then
+    echo "free"
   else
     echo "?"
   fi
