@@ -1,31 +1,29 @@
 # AgentKit
 
-Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — 20 plugins with 26 skills, 8 agents, a mod switcher with keep-warm, session-id, usage, CI, break, showcase, todo and skills mods, and domain knowledge bases for Git workflows, security, React, and more.
+Modular plugin marketplace for [Claude Code](https://docs.anthropic.com/en/docs/claude-code) — 18 plugins with 23 skills, a mod switcher with keep-warm, session-id, usage, CI, break, showcase, todo and skills mods, and domain knowledge bases for Git workflows, security, React, and more.
 
 ## Plugins
 
-| Plugin | Skills | Agents | Description |
-|--------|--------|--------|-------------|
-| [**ak-git**](#ak-git--smart-git-operations) | 1 | 2 | Smart commits, change analysis, conflict resolution, releases |
-| [**ak-ci**](#ak-ci--ci-for-the-merge-or-pull-request-at-a-glance) | — | — | Mod: one band segment with the merge request (GitLab) or pull request (GitHub) of the current branch, or of one the chat pushed from another worktree, and its pipeline or checks (`!12 4/7 3:12/~5m`), a button to open it and one to put a failed job's log in the prompt box |
-| [**ak-improve**](#ak-improve--code-improvement) | — | 2 | Code refactoring and performance optimization agents |
-| [**ak-js**](#ak-js--javascript-config-doctor) | 1 | 1 | JS config validation, 11 cross-file rules, monorepo-aware |
-| [**ak-keepwarm**](#ak-keepwarm--keep-the-prompt-cache-warm) | — | — | Mod: `/keepwarm` pings the prompt cache before it expires; its band segment shows how long it stays warm |
-| [**ak-knowledge**](#ak-knowledge--solution-documentation) | 4 | 1 | Solution docs, knowledge maintenance, AGENTS.md tools |
-| [**ak-meta**](#ak-meta--project-management-tools) | 4 | 2 | Discovery, changelog generation, session handoff for the next AI session, quality assessment, diagrams |
-| [**ak-naming**](#ak-naming--find-and-screen-names) | 1 | — | Find product, app and brand names and screen them: domains, companies and apps, EU trade marks, language risks |
-| [**ak-mods**](#ak-mods--mod-switcher) | — | — | Mods pane: turn AgentKit mods on or off per chat, with standard mods, one global order and a theme; one band shared by all mods |
-| [**ak-notifications**](#ak-notifications--macos-notifications) | — | — | macOS sound and banner notifications |
-| [**ak-pause**](#ak-pause--breaks-at-a-glance) | — | — | Mod: one band segment with the time worked without a break, across sessions (`52 min am Stück`), a water hint with a button, and one nudge per block at a quiet moment |
-| [**ak-react**](#ak-react--react--nextjs-development) | 2 | — | React and Next.js best practices, performance optimization, code scanning |
-| [**ak-review**](#ak-review--quality-assurance) | 10 | — | CodeRabbit review, code explanation, finalize workflow, workflow management, dependency update skill generation, external review delegation, unattended external-tool execution with guided setup, validation hooks |
-| [**ak-security**](#ak-security--security-checklist) | 1 | — | Security checklist for React and Next.js apps |
-| [**ak-session-id**](#ak-session-id--copy-the-session-id) | — | — | Mod: `/session-id` copies this session's id for another session's agent; its band segment shows the id's end with a copy button |
-| [**ak-showcase**](#ak-showcase--style-guide-for-mods) | — | — | Mod: a style guide pane with every element, prop and variant a mod can draw, the code under each sample, dummy controls that trigger nothing |
-| [**ak-skills**](#ak-skills--skills-used-in-the-session) | — | — | Mod: which skills this session used and how often, live in a pane (`/skill-log`); a band segment only when you turn it on |
-| [**ak-todo**](#ak-todo--tasks-and-notes-for-the-session) | — | — | Mod: tasks and notes for one session that you and Claude both keep, in a pane and one band segment (`5 open · 4 notes`); add with `/todo`, `/note` or from selected chat text without interrupting Claude, and the list comes back when you reopen the session |
-| [**ak-usage**](#ak-usage--context-and-rate-limit-at-a-glance) | — | — | Mod: one compact band segment with the context fill and the 5-hour limit as bars (`ctx ▬▬▬▬▬  5h ▬▬▬▬▬`, the empty cells dim) |
-| [**ak-writing**](#ak-writing--prose-quality) | 2 | — | Remove AI-slop patterns from German and English prose: docs, commits, emails, blog posts, slides; clear German technical docs loosely based on ASD-STE100 |
+| Plugin | Skills | Description |
+|--------|--------|-------------|
+| [**ak-git**](#ak-git--smart-git-operations) | 1 | Smart commits, change analysis, conflict resolution, releases |
+| [**ak-ci**](#ak-ci--ci-for-the-merge-or-pull-request-at-a-glance) | — | Mod: one band segment with the merge request (GitLab) or pull request (GitHub) of the current branch, or of one the chat pushed from another worktree, and its pipeline or checks (`!12 4/7 3:12/~5m`), a button to open it and one to put a failed job's log in the prompt box |
+| [**ak-js**](#ak-js--javascript-config-doctor) | 1 | JS config check across files, monorepo-aware |
+| [**ak-keepwarm**](#ak-keepwarm--keep-the-prompt-cache-warm) | — | Mod: `/keepwarm` pings the prompt cache before it expires; its band segment shows how long it stays warm |
+| [**ak-knowledge**](#ak-knowledge--solution-documentation) | 3 | Solution docs, knowledge maintenance, AGENTS.md tools |
+| [**ak-meta**](#ak-meta--project-management-tools) | 3 | Discovery, changelog generation, session handoff for the next AI session |
+| [**ak-naming**](#ak-naming--find-and-screen-names) | 1 | Find product, app and brand names and screen them: domains, companies and apps, EU trade marks, language risks |
+| [**ak-mods**](#ak-mods--mod-switcher) | — | Mods pane: turn AgentKit mods on or off per chat, with standard mods, one global order and a theme; one band shared by all mods |
+| [**ak-pause**](#ak-pause--breaks-at-a-glance) | — | Mod: one band segment with the time worked without a break, across sessions (`52 min am Stück`), a water hint with a button, and one nudge per block at a quiet moment |
+| [**ak-react**](#ak-react--react--nextjs-development) | 1 | Scan changed React code with `react-doctor` |
+| [**ak-review**](#ak-review--quality-assurance) | 10 | CodeRabbit review, code explanation, finalize workflow, workflow management, dependency update skill generation, external review delegation, unattended external-tool execution with guided setup, validation hooks |
+| [**ak-security**](#ak-security--security-checklist) | 1 | Security checklist for React and Next.js apps |
+| [**ak-session-id**](#ak-session-id--copy-the-session-id) | — | Mod: `/session-id` copies this session's id for another session's agent; its band segment shows the id's end with a copy button |
+| [**ak-showcase**](#ak-showcase--style-guide-for-mods) | — | Mod: a style guide pane with every element, prop and variant a mod can draw, the code under each sample, dummy controls that trigger nothing |
+| [**ak-skills**](#ak-skills--skills-used-in-the-session) | — | Mod: which skills this session used and how often, live in a pane (`/skill-log`); a band segment only when you turn it on |
+| [**ak-todo**](#ak-todo--tasks-and-notes-for-the-session) | — | Mod: tasks and notes for one session that you and Claude both keep, in a pane and one band segment (`5 open · 4 notes`); add with `/todo`, `/note` or from selected chat text without interrupting Claude, and the list comes back when you reopen the session |
+| [**ak-usage**](#ak-usage--context-and-rate-limit-at-a-glance) | — | Mod: one compact band segment with the context fill and the 5-hour limit as bars (`ctx ▬▬▬▬▬  5h ▬▬▬▬▬`, the empty cells dim) |
+| [**ak-writing**](#ak-writing--prose-quality) | 2 | Remove AI-slop patterns from German and English prose: docs, commits, emails, blog posts, slides; clear German technical docs loosely based on ASD-STE100 |
 
 ## Installation
 
@@ -49,13 +47,11 @@ Install all plugins:
 /plugin install ak-git@ak-marketplace
 /plugin install ak-ci@ak-marketplace
 /plugin install ak-meta@ak-marketplace
-/plugin install ak-improve@ak-marketplace
 /plugin install ak-js@ak-marketplace
 /plugin install ak-keepwarm@ak-marketplace
 /plugin install ak-knowledge@ak-marketplace
 /plugin install ak-mods@ak-marketplace
 /plugin install ak-naming@ak-marketplace
-/plugin install ak-notifications@ak-marketplace
 /plugin install ak-pause@ak-marketplace
 /plugin install ak-react@ak-marketplace
 /plugin install ak-security@ak-marketplace
@@ -74,7 +70,6 @@ Or browse available plugins interactively with `/plugin` and go to the **Marketp
 Detailed documentation for all components is available in the [`docs/`](docs/) directory:
 
 - [Skills](docs/skills/) — All slash commands with usage examples
-- [Agents](docs/agents/) — Specialized sub-agents and their capabilities
 - [Hooks](docs/hooks/) — Automated actions on tool events
 - [Mods](docs/mods/) — The Mods pane and how to write an AgentKit mod
 
@@ -89,50 +84,18 @@ analysis, conflict resolution, and releases.
 
 | Skill | Purpose | Example |
 |-------|---------|---------|
-| [`/ak-git:operations`](docs/skills/ak-git/operations.md) | Smart commits, PR/MR creation, conflict resolution, change review, releases | `/ak-git:operations --ship` |
-
-#### Agents
-
-| Agent | Purpose |
-|-------|---------|
-| [git-conflict-specialist](docs/agents/ak-git/git-conflict-specialist.md) | Merge conflict analysis, resolution strategies, rebase issues |
-| [git-workflow-specialist](docs/agents/ak-git/git-workflow-specialist.md) | Commit message generation, branch management, atomic commit strategies |
-
-### ak-improve — Code Improvement
-
-Code improvement agents for refactoring and performance optimization, with
-a hypothesis-driven debugging framework for systematic root cause analysis.
-
-#### Agents
-
-| Agent | Purpose |
-|-------|---------|
-| [performance-optimizer](docs/agents/ak-improve/performance-optimizer.md) | Bottleneck identification, memory leak analysis, algorithmic optimization |
-| [refactoring-expert](docs/agents/ak-improve/refactoring-expert.md) | Code refactoring with clean code principles and design patterns |
-
-#### Knowledge
-
-| File | Content |
-|------|---------|
-| hypothesis-debugging.md | Structured debugging with competing hypotheses, evidence standards, and arbitration |
+| [`/ak-git:operations`](docs/skills/ak-git/operations.md) | Smart commits, PR/MR creation, conflict resolution, releases | `/ak-git:operations --ship` |
 
 ### ak-js — JavaScript Config Doctor
 
-JavaScript project configuration doctor: validates `package.json`, `tsconfig.json`,
-framework configs, and enforces cross-file best practices with 11 custom rules.
-Monorepo-aware from day 1.
+Finds problems between `package.json`, `tsconfig.json`, lockfiles, `.npmrc` and framework configs that no
+single tool reports. Monorepo-aware.
 
 #### Skills
 
 | Skill | Purpose | Example |
 |-------|---------|---------|
-| [`/ak-js:config-doctor`](docs/skills/ak-js/config-doctor.md) | Scan project configs and produce a scored report | `/ak-js:config-doctor` |
-
-#### Agents
-
-| Agent | Purpose |
-|-------|---------|
-| [framework-config-analyzer](docs/agents/ak-js/framework-config-analyzer.md) | Phase-2 worker for JS/TS framework config analysis |
+| [`/ak-js:config-doctor`](docs/skills/ak-js/config-doctor.md) | Check the project's config files against each other and report findings by severity | `/ak-js:config-doctor` |
 
 ### ak-knowledge — Solution Documentation
 
@@ -143,21 +106,13 @@ and keep them up to date.
 
 | Skill | Purpose | Example |
 |-------|---------|---------|
-| [`/ak-knowledge:agents-md`](docs/skills/ak-knowledge/agents-md.md) | Convert CLAUDE.md files to AGENTS.md with symlinks | `/ak-knowledge:agents-md` |
 | [`/ak-knowledge:agents-md-improver`](docs/skills/ak-knowledge/agents-md-improver.md) | Audit and improve AGENTS.md files with quality scoring | `/ak-knowledge:agents-md-improver` |
 | [`/ak-knowledge:log`](docs/skills/ak-knowledge/log.md) | Log a recently solved problem for team knowledge | `/ak-knowledge:log` |
 | [`/ak-knowledge:refresh`](docs/skills/ak-knowledge/refresh.md) | Review and maintain solution docs against current codebase | `/ak-knowledge:refresh` |
 
-#### Agents
-
-| Agent | Purpose |
-|-------|---------|
-| [solution-reviewer](docs/agents/ak-knowledge/solution-reviewer.md) | Validate generated solution docs for completeness and clarity |
-
 ### ak-meta — Project Management Tools
 
-Discovery, changelog generation with automatic version detection, plugin quality
-assessment, and session handoff so a fresh AI session can continue where the last one stopped.
+Discovery, changelog generation with automatic version detection, and session handoff so a fresh AI session can continue where the last one stopped.
 
 #### Skills
 
@@ -166,14 +121,6 @@ assessment, and session handoff so a fresh AI session can continue where the las
 | [`/ak-meta:discover`](docs/skills/ak-meta/discover.md) | Generate and evaluate improvement ideas with adversarial filtering | `/ak-meta:discover blog content Q3` |
 | [`/ak-meta:changelog`](docs/skills/ak-meta/changelog.md) | Update CHANGELOG.md with automatic version detection | `/ak-meta:changelog` |
 | [`/ak-meta:handoff`](docs/skills/ak-meta/handoff.md) | Capture session state so the next AI session can continue | `/ak-meta:handoff continue with ABC-123` |
-| [`/ak-meta:quality`](docs/skills/ak-meta/quality.md) | Assess plugin component quality with 8-dimension scoring | `/ak-meta:quality plugins/ak-git/` |
-
-#### Agents
-
-| Agent | Purpose |
-|-------|---------|
-| [quality-assessor](docs/agents/ak-meta/quality-assessor.md) | Expert quality scoring for skills and agents on 4 dimensions |
-| [diagram-creator](docs/agents/ak-meta/diagram-creator.md) | Creates Mermaid diagrams for architecture, flows, ERDs, and interactions |
 
 ### ak-naming — Find and Screen Names
 
@@ -319,28 +266,15 @@ one. A switch, off by default, lets a small model add open items from Claude's a
 | [`/todo`](docs/mods/ak-todo/todo.md#commands) | Add a task, or open the pane; change entries by number | `/todo Fix login`, `/todo done T2` |
 | [`/note`](docs/mods/ak-todo/todo.md#commands) | Add a note Claude keeps in mind | `/note API runs on port 3000` |
 
-### ak-notifications — macOS Notifications
-
-Platform-specific notification hooks for Claude Code.
-
-#### Hooks
-
-| Hook | Trigger | Action |
-|------|---------|--------|
-| [Done sound](docs/hooks/ak-notifications/notification-hooks.md) | Reply finished | Plays Tink.aiff sound |
-| [Sound alert](docs/hooks/ak-notifications/notification-hooks.md) | Permission prompt | Plays Glass.aiff sound |
-| [Desktop banner](docs/hooks/ak-notifications/notification-hooks.md) | Idle prompt | Shows macOS notification |
-
 ### ak-react — React & Next.js Development
 
-React and Next.js development with Vercel Engineering best practices
-and automated code quality scanning.
+Scans changed React and Next.js code with `react-doctor`. For Vercel's performance rules, install the
+original: [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills).
 
 #### Skills
 
 | Skill | Purpose | Example |
 |-------|---------|---------|
-| [`/ak-react:react-best-practices`](docs/skills/ak-react/react-best-practices.md) | React/Next.js performance optimization (65 rules from Vercel Engineering) | `/ak-react:react-best-practices` |
 | [`/ak-react:react-doctor`](docs/skills/ak-react/react-doctor.md) | Scan changed React code for security, performance, and architecture issues | `/ak-react:react-doctor` |
 
 ### ak-review — Quality Assurance

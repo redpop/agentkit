@@ -1,17 +1,15 @@
 # ak-react
 
-React and Next.js development with performance optimization guidelines and code quality scanning.
+Scans changed React and Next.js code with `react-doctor`.
+
+For Vercel's performance rules, which this plugin used to copy, install the original:
+[vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills).
 
 ## Skills
 
 | Skill | Description |
 |-------|-------------|
-| `react-best-practices` | 65 Vercel Engineering performance rules across 8 categories (critical to low impact) |
 | `react-doctor` | Scans changed React code with `react-doctor`, judges the findings, fixes the real ones |
-
-## Knowledge Base
-
-- **full-guide.md** — Complete reference with all 65 rules and detailed code examples
 
 ## Usage
 
@@ -19,7 +17,6 @@ React and Next.js development with performance optimization guidelines and code 
 # Install the plugin
 /plugin install ak-react@ak-marketplace
 
-# Use skills
-/ak-react:react-best-practices
+# Use the skill
 /ak-react:react-doctor
 ```

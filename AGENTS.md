@@ -6,7 +6,7 @@ This file provides guidance to AI agents (Claude Code, Warp AI, etc.) when worki
 
 ## Project overview
 
-Claude Code plugin marketplace (`ak-marketplace`) with 20 independently installable plugins, 26 skills, 8 agents, a mod switcher with eight mods,
+Claude Code plugin marketplace (`ak-marketplace`) with 18 independently installable plugins, 23 skills, a mod switcher with eight mods,
 and domain knowledge bases. Built on the official Claude Code Plugin Architecture.
 
 ## Dev environment
@@ -145,7 +145,7 @@ This is a monorepo — each plugin directory can contain its own AGENTS.md for p
 plugins/{plugin-name}/
 ├── .claude-plugin/plugin.json     ← Plugin metadata
 ├── skills/{skill}/SKILL.md        ← Slash commands (/plugin:skill args)
-├── agents/{name}.md               ← Sub-agents (via Task tool)
+├── agents/{name}.md               ← Sub-agents (optional; no plugin ships one)
 ├── knowledge/                     ← Domain reference files (optional)
 ├── hooks/hooks.json               ← Hook definitions (optional)
 ├── hooks/register.tsx             ← Hooks modules (TSX, optional; ak-mods and its mods)
@@ -153,28 +153,26 @@ plugins/{plugin-name}/
 └── README.md
 ```
 
-| Plugin | Skills | Agents | Extras |
-| -------- | -------- | -------- | -------- |
-| `ak-review` | 10 | - | hooks, markdownlint config, knowledge/ (4 files), own AGENTS.md |
-| `ak-git` | 1 | 2 | |
-| `ak-meta` | 4 | 2 | |
-| `ak-improve` | - | 2 | knowledge/ (1 file) |
-| `ak-knowledge` | 4 | 1 | |
-| `ak-naming` | 1 | - | scripts/ (7 files), knowledge/ (4 files) |
-| `ak-mods` | - | - | hooks module (TSX), types/, LICENSE-lucide (icons, ISC) |
-| `ak-keepwarm` | - | - | hooks module (TSX), tests/, LICENSE (upstream MIT) |
-| `ak-session-id` | - | - | hooks module (TSX), tests/ |
-| `ak-showcase` | - | - | hooks module (TSX), types/, tests/ |
-| `ak-todo` | - | - | hooks module (TSX), types/, tests/ |
-| `ak-skills` | - | - | hooks module (TSX), types/, tests/ |
-| `ak-usage` | - | - | hooks module (TSX), tests/ |
-| `ak-ci` | - | - | hooks module (TSX), types/, tests/ |
-| `ak-pause` | - | - | hooks module (TSX), tests/ |
-| `ak-notifications` | - | - | hooks |
-| `ak-react` | 2 | - | knowledge/ (1 file) |
-| `ak-security` | 1 | - | |
-| `ak-js` | 1 | 1 | knowledge/ (13 files) |
-| `ak-writing` | 2 | - | knowledge/ (4 files), evals/ |
+| Plugin | Skills | Extras |
+| -------- | -------- | -------- |
+| `ak-review` | 10 | hooks, markdownlint config, knowledge/ (4 files), own AGENTS.md |
+| `ak-git` | 1 | |
+| `ak-meta` | 3 | |
+| `ak-knowledge` | 3 | |
+| `ak-naming` | 1 | scripts/ (7 files), knowledge/ (4 files) |
+| `ak-mods` | - | hooks module (TSX), types/, LICENSE-lucide (icons, ISC) |
+| `ak-keepwarm` | - | hooks module (TSX), tests/, LICENSE (upstream MIT) |
+| `ak-session-id` | - | hooks module (TSX), tests/ |
+| `ak-showcase` | - | hooks module (TSX), types/, tests/ |
+| `ak-todo` | - | hooks module (TSX), types/, tests/ |
+| `ak-skills` | - | hooks module (TSX), types/, tests/ |
+| `ak-usage` | - | hooks module (TSX), tests/ |
+| `ak-ci` | - | hooks module (TSX), types/, tests/ |
+| `ak-pause` | - | hooks module (TSX), tests/ |
+| `ak-react` | 1 | |
+| `ak-security` | 1 | |
+| `ak-js` | 1 | scripts/ (1 file, with tests) |
+| `ak-writing` | 2 | knowledge/ (4 files), evals/ |
 
 ## Code style guidelines
 
@@ -187,9 +185,12 @@ description: When this skill should be used
 ---
 ```
 
-Body: Arguments parsing (`$ARGUMENTS`), Execution workflow, Output format template. Skills route to agents via `Task tool with subagent_type="{agent-name}"`.
+Body: Arguments parsing (`$ARGUMENTS`), Execution workflow, Output format template.
 
 ### Agent .md format
+
+No plugin ships an agent. Add one only for work that must run outside the conversation, such as a large
+search whose output would fill the context.
 
 ```yaml
 ---
@@ -262,8 +263,7 @@ docs → re-validate → version & changelog.
 
 ## Important conventions
 
-- Agents can analyze code and implement changes directly (Edit/Write tools enabled)
-- Knowledge files are referenced explicitly in agents via `${CLAUDE_PLUGIN_ROOT}/knowledge/path`
+- Knowledge files are referenced explicitly in skills via `${CLAUDE_PLUGIN_ROOT}/knowledge/path`
 - The `$ARGUMENTS` placeholder receives user input in skills
 - Documentation is written in English
 - **This repository is public: nothing in it may point to a real project.** No client or project

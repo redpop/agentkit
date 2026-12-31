@@ -1,11 +1,11 @@
 {
   "name": "ak-meta",
-  "description": "Project management tools for changelog generation, session handoff, and plugin quality assessment",
+  "description": "Project management with idea discovery, changelog generation and session handoff",
   "version": "1.80.3",
   "author": {
     "name": "redpop",
     "url": "https://github.com/redpop"
   },
   "license": "MIT",
-  "keywords": ["changelog", "handoff", "project-management", "quality-assessment"]
+  "keywords": ["changelog", "handoff", "project-management"]
 }

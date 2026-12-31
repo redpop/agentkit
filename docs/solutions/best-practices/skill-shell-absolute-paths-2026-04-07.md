@@ -256,7 +256,9 @@ monorepo.
 ## Related
 
 - `plugins/ak-js/skills/config-doctor/SKILL.md` — the skill where this pattern was
-  codified after the live-test discovery
+  codified after the live-test discovery. Since 2026-12-31 it calls one Python script
+  instead of shell loops, which removes this class of bug there; the examples above
+  show the earlier versions
 - [CHANGELOG.md v1.13.1](../../../CHANGELOG.md) — the release notes describing the fix
 - Meta-lesson worth capturing separately: **"Skill validation requires both static
   subagent tracing AND live testing"** — the static trace caught 3 Phase-0/Phase-1c bugs
